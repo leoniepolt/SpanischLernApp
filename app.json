@@ -1,13 +1,19 @@
 {
   "expo": {
-    "name": "_tmp_app",
-    "slug": "_tmp_app",
+    "name": "¡Vamos!",
+    "slug": "vamos-spanisch",
+    "scheme": "vamos",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vamos.spanisch",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "¡Vamos! benötigt dein Mikrofon, um deine spanische Aussprache und Alltagsdialoge direkt auf deinem iPhone zu prüfen.",
+        "NSSpeechRecognitionUsageDescription": "¡Vamos! nutzt die iOS-Spracherkennung für Castellano (es-ES), um gesprochene Sätze auszuwerten."
+      }
     },
     "android": {
       "adaptiveIcon": {
