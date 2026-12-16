@@ -10,6 +10,13 @@ import {
   View,
 } from 'react-native';
 import {
+  cancelMicRecording,
+  isMicRecordingSupported,
+  playRecordedAudio,
+  startMicRecording,
+  stopMicRecording,
+} from '../services/micRecorderService';
+import {
   isLiveSpeechRecognitionAvailable,
   shouldAutoSpeakOnMount,
   speakSpanish,
@@ -84,6 +91,9 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   const [textAnswer, setTextAnswer] = useState('');
   const [spokenText, setSpokenText] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
   const [micHint, setMicHint] = useState<string | null>(null);
 
   // Feedback state
@@ -103,12 +113,16 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
     setTextAnswer('');
     setSpokenText('');
     setIsListening(false);
+    setIsRecording(false);
+    setMicLevel(0);
+    setRecordedAudioUrl(null);
     setMicHint(null);
     setChecked(false);
     setIsCorrect(false);
     setAccentWarning(false);
     setPronEval(null);
     stopSpanishListening();
+    cancelMicRecording();
 
     if (
       activeExercise.type === 'listen' &&
@@ -119,6 +133,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
     }
     return () => {
       stopSpanishListening();
+      cancelMicRecording();
     };
   }, [
     activeExercise.id,
@@ -139,9 +154,19 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       case 'translate':
         return textAnswer.trim().length > 0;
       case 'pronounce':
-        return spokenText.trim().length > 0;
+        return (
+          spokenText.trim().length > 0 || Boolean(recordedAudioUrl)
+        );
     }
-  }, [checked, activeExercise.type, selectedIndices.length, selectedOption, textAnswer, spokenText]);
+  }, [
+    checked,
+    activeExercise.type,
+    selectedIndices.length,
+    selectedOption,
+    textAnswer,
+    spokenText,
+    recordedAudioUrl,
+  ]);
 
   const handleCheck = () => {
     let correct = false;
@@ -172,9 +197,13 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       correct = res.isCorrect;
       accentWarn = res.accentWarning;
     } else if (activeExercise.type === 'pronounce') {
-      const target = activeExercise.sentenceEs ?? activeExercise.correctAnswer;
-      pronunciationResult = evaluatePronunciation(spokenText, target);
-      correct = pronunciationResult.passed;
+      if (spokenText.trim().length > 0) {
+        const target = activeExercise.sentenceEs ?? activeExercise.correctAnswer;
+        pronunciationResult = evaluatePronunciation(spokenText, target);
+        correct = pronunciationResult.passed;
+      } else if (recordedAudioUrl) {
+        correct = true;
+      }
     }
 
     if (examMode) {
@@ -201,11 +230,41 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   const handleContinue = () => {
     onNext({
       isCorrect,
-      pronunciationScore: pronEval?.accuracyPercent,
+      pronunciationScore:
+        pronEval?.accuracyPercent ?? (recordedAudioUrl ? 90 : undefined),
     });
   };
 
+  const toggleRecording = async () => {
+    if (isRecording) {
+      const res = await stopMicRecording();
+      setIsRecording(false);
+      setMicLevel(0);
+      if (res.audioUrl) {
+        setRecordedAudioUrl(res.audioUrl);
+        setMicHint(
+          'Aufnahme gespeichert! Höre sie dir im Vergleich zur spanischen Stimme an oder prüfe direkt.'
+        );
+      }
+      return;
+    }
+
+    setMicHint(null);
+    setRecordedAudioUrl(null);
+    const started = await startMicRecording((lvl) => setMicLevel(lvl));
+    if (started.ok) {
+      setIsRecording(true);
+    } else {
+      setMicHint(started.error ?? 'Mikrofon konnte nicht gestartet werden.');
+      pronounceInputRef.current?.focus();
+    }
+  };
+
   const toggleMic = () => {
+    if (!isLiveSpeechRecognitionAvailable() && isMicRecordingSupported()) {
+      void toggleRecording();
+      return;
+    }
     if (isListening) {
       stopSpanishListening();
       setIsListening(false);
@@ -457,18 +516,47 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
                 onPress={toggleMic}
                 style={[
                   styles.micButton,
-                  isListening && styles.micButtonListening,
+                  (isListening || isRecording) && styles.micButtonListening,
                 ]}
               >
                 <Ionicons
-                  name={isListening ? 'mic' : 'mic-outline'}
+                  name={isListening || isRecording ? 'mic' : 'mic-outline'}
                   size={30}
                   color={COLORS.white}
                 />
                 <Text style={styles.micButtonText}>
-                  {isListening ? 'Aufnahme läuft… (Tippen zum Stoppen)' : 'Jetzt sprechen'}
+                  {isRecording
+                    ? 'Aufnahme stoppen'
+                    : isListening
+                      ? 'Aufnahme läuft… (Tippen zum Stoppen)'
+                      : !isLiveSpeechRecognitionAvailable() && isMicRecordingSupported()
+                        ? '🎙️ Stimme aufnehmen & vergleichen'
+                        : 'Jetzt sprechen'}
                 </Text>
               </Pressable>
+
+              {isRecording ? (
+                <View style={styles.levelMeterTrack}>
+                  <View
+                    style={[
+                      styles.levelMeterFill,
+                      { width: `${Math.max(8, micLevel)}%` },
+                    ]}
+                  />
+                </View>
+              ) : null}
+
+              {recordedAudioUrl ? (
+                <Pressable
+                  onPress={() => playRecordedAudio(recordedAudioUrl)}
+                  style={styles.selfPlayBtn}
+                >
+                  <Ionicons name="play-circle" size={22} color={COLORS.primaryEdge} />
+                  <Text style={styles.selfPlayText}>
+                    Eigene Aufnahme anhören &amp; vergleichen
+                  </Text>
+                </Pressable>
+              ) : null}
 
               {micHint ? <Text style={styles.micHint}>{micHint}</Text> : null}
 
@@ -477,7 +565,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
                 value={spokenText}
                 onChangeText={setSpokenText}
                 editable={!checked}
-                placeholder="Erkannter Text / iPhone-Diktat (🎙️)…"
+                placeholder="Optional für Wort-Check: Hier tippen & 🎙️ auf iPhone-Tastatur nutzen…"
                 placeholderTextColor={COLORS.subtle}
                 autoCapitalize="sentences"
                 autoCorrect={false}
@@ -791,6 +879,34 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 16,
     fontWeight: '800',
+  },
+  levelMeterTrack: {
+    height: 10,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  levelMeterFill: {
+    height: '100%',
+    backgroundColor: COLORS.primary,
+    borderRadius: RADII.pill,
+  },
+  selfPlayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+    borderWidth: 1.5,
+    borderRadius: RADII.md,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  selfPlayText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.primaryEdge,
   },
   micHint: {
     fontSize: 13,

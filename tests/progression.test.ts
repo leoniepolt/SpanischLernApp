@@ -14,6 +14,7 @@ const assert = {
     }
   },
 };
+import { AVAILABLE_AUDIO_HASHES } from '../src/data/audioHashes';
 import {
   A1_MASTER_LEVEL,
   ALL_DIALOGUES,
@@ -22,6 +23,7 @@ import {
   LEVELS,
 } from '../src/data/curriculum';
 import type { UserState } from '../src/types/curriculum';
+import { hashAudioText } from '../src/utils/audioHash';
 import { adaptExerciseForConstraints } from '../src/utils/exerciseFallback';
 import {
   addDaysToDateKey,
@@ -265,6 +267,19 @@ function makeBaseState(today = '2026-12-16'): UserState {
   assert.equal(replacedPron.wasReplaced, true);
   assert.equal(replacedPron.exercise.type, 'word_bank');
   assert.equal((replacedPron.exercise.options ?? []).length >= 4, true);
+}
+
+// 8. Pre-generated es-ES audio hash coverage
+{
+  assert.equal(AVAILABLE_AUDIO_HASHES.size >= 250, true);
+  assert.equal(
+    AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[0].vocab[0].exampleEs)),
+    true
+  );
+  assert.equal(
+    AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[9].vocab[0].exampleEs)),
+    true
+  );
 }
 
 console.log('ALL PROGRESSION & MATCHING TESTS PASSED!');

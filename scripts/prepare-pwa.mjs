@@ -12,11 +12,16 @@ if (!fs.existsSync(indexPath)) {
   throw new Error(`index.html not found in ${distDir}. Run expo export first.`);
 }
 
-// 1. Copy app icon for iOS Home Screen & PWA manifest
+// 1. Copy app icon & pre-generated Spanish MP3 audio files
 const sourceIcon = path.resolve('assets', 'icon.png');
 if (fs.existsSync(sourceIcon)) {
   fs.copyFileSync(sourceIcon, path.join(distDir, 'apple-touch-icon.png'));
   fs.copyFileSync(sourceIcon, path.join(distDir, 'icon-512.png'));
+}
+
+const sourceAudioDir = path.resolve('public', 'audio');
+if (fs.existsSync(sourceAudioDir)) {
+  fs.cpSync(sourceAudioDir, path.join(distDir, 'audio'), { recursive: true });
 }
 
 // 2. Ensure GitHub Pages serves _expo/ directory
@@ -56,6 +61,7 @@ const pwaMeta = [
   '    <meta name="apple-mobile-web-app-status-bar-style" content="default" />',
   '    <meta name="apple-mobile-web-app-title" content="¡Vamos!" />',
   '    <meta name="theme-color" content="#58CC02" />',
+  `    <meta name="vamos-base-path" content="${basePath}" />`,
   `    <link rel="apple-touch-icon" href="${basePath}/apple-touch-icon.png" />`,
   `    <link rel="manifest" href="${basePath}/manifest.json" />`,
 ].join('\n');
@@ -156,6 +162,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // Let iOS Safari <audio> byte-range probes go straight to network/HTTP cache
+  if (req.headers.has('range')) return;
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

@@ -17,6 +17,13 @@ import { ProgressHeader } from '../components/ProgressHeader';
 import { TactileButton } from '../components/TactileButton';
 import { getDialogueById } from '../data/curriculum';
 import {
+  cancelMicRecording,
+  isMicRecordingSupported,
+  playRecordedAudio,
+  startMicRecording,
+  stopMicRecording,
+} from '../services/micRecorderService';
+import {
   isLiveSpeechRecognitionAvailable,
   shouldAutoSpeakOnMount,
   speakSpanish,
@@ -47,6 +54,9 @@ export const DialogueScreen: React.FC = () => {
   const [visibleCount, setVisibleCount] = useState(1);
   const [userInput, setUserInput] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [micHint, setMicHint] = useState<string | null>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [feedback, setFeedback] = useState<{
     ok: boolean;
@@ -71,6 +81,7 @@ export const DialogueScreen: React.FC = () => {
     return () => {
       stopSpeaking();
       stopSpanishListening();
+      cancelMicRecording();
     };
   }, []);
 
@@ -86,6 +97,10 @@ export const DialogueScreen: React.FC = () => {
   }
 
   const advanceTurn = () => {
+    cancelMicRecording();
+    setIsRecording(false);
+    setRecordedAudioUrl(null);
+    setMicHint(null);
     setUserInput('');
     setFeedback(null);
     if (visibleCount < dialogue.turns.length) {
@@ -133,18 +148,43 @@ export const DialogueScreen: React.FC = () => {
     }
   };
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
+    if (!isLiveSpeechRecognitionAvailable() && isMicRecordingSupported()) {
+      if (isRecording) {
+        const res = await stopMicRecording();
+        setIsRecording(false);
+        if (res.audioUrl) {
+          setRecordedAudioUrl(res.audioUrl);
+          setMicHint(
+            'Aufnahme gespeichert! Höre sie dir an und wähle/diktiere (🎙️) deine Antwort.'
+          );
+        }
+        return;
+      }
+      setMicHint(null);
+      setRecordedAudioUrl(null);
+      const started = await startMicRecording(() => {});
+      if (started.ok) {
+        setIsRecording(true);
+      } else {
+        setMicHint(started.error ?? 'Mikrofon konnte nicht gestartet werden.');
+        inputRef.current?.focus();
+      }
+      return;
+    }
+
     if (isListening) {
       stopSpanishListening();
       setIsListening(false);
       return;
     }
+    setMicHint(null);
     if (isLiveSpeechRecognitionAvailable()) {
       setIsListening(true);
       startSpanishListening({
         onTranscript: (txt) => setUserInput(txt),
         onError: (msg, shouldFocusFallback) => {
-          setFeedback({ ok: false, message: msg });
+          setMicHint(msg);
           setIsListening(false);
           if (shouldFocusFallback) {
             inputRef.current?.focus();
@@ -153,11 +193,9 @@ export const DialogueScreen: React.FC = () => {
         onEnd: () => setIsListening(false),
       });
     } else {
-      setFeedback({
-        ok: true,
-        message:
-          'Nutze unten das Mikrofon (🎙️) auf der iPhone-Tastatur oder wähle einen der Gesprächsimpulse.',
-      });
+      setMicHint(
+        'Nutze das Mikrofon (🎙️) auf der iPhone-Tastatur oder wähle einen Gesprächsimpuls oben.'
+      );
       inputRef.current?.focus();
     }
   };
@@ -311,17 +349,29 @@ export const DialogueScreen: React.FC = () => {
                   onPress={toggleMic}
                   style={[
                     styles.smallMicBtn,
-                    isListening && { backgroundColor: COLORS.danger },
+                    (isListening || isRecording) && { backgroundColor: COLORS.danger },
                   ]}
                 >
                   <Ionicons
-                    name={isListening ? 'mic' : 'mic-outline'}
+                    name={isListening || isRecording ? 'mic' : 'mic-outline'}
                     size={22}
                     color={COLORS.white}
                   />
                 </Pressable>
               ) : null}
             </View>
+
+            {recordedAudioUrl ? (
+              <Pressable
+                onPress={() => playRecordedAudio(recordedAudioUrl)}
+                style={styles.selfPlayChip}
+              >
+                <Ionicons name="play-circle" size={18} color={COLORS.primaryEdge} />
+                <Text style={styles.selfPlayChipText}>Eigene Aufnahme anhören</Text>
+              </Pressable>
+            ) : null}
+
+            {micHint ? <Text style={styles.muteRowText}>{micHint}</Text> : null}
 
             {state.micEnabled && !isSpeakingMuted ? (
               <Pressable
@@ -489,6 +539,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.streak,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  selfPlayChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+    borderWidth: 1,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  selfPlayChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryEdge,
   },
   muteRow: {
     alignSelf: 'flex-start',
