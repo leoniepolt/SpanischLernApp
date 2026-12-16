@@ -14,15 +14,26 @@ const assert = {
     }
   },
 };
-import { LEVELS } from '../src/data/curriculum';
+import {
+  A1_MASTER_LEVEL,
+  ALL_DIALOGUES,
+  ALL_LESSONS,
+  ALL_VOCAB,
+  LEVELS,
+} from '../src/data/curriculum';
 import type { UserState } from '../src/types/curriculum';
+import { adaptExerciseForConstraints } from '../src/utils/exerciseFallback';
 import {
   addDaysToDateKey,
   evaluateExam,
+  FIFTEEN_MINUTES_MS,
   getEffectiveStreak,
   getLevelProgress,
+  getMuteRemainingMinutes,
+  isAudioTemporarilyMuted,
   isExamUnlocked,
   isLevelUnlocked,
+  isSpeakingTemporarilyMuted,
   recordNewVocabAndStreak,
   scheduleSrsReview,
 } from '../src/utils/progression';
@@ -50,6 +61,8 @@ function makeBaseState(today = '2026-12-16'): UserState {
     pronunciationSessionsCompleted: 0,
     micEnabled: true,
     preferSlowAudio: false,
+    audioMutedUntil: null,
+    speakingMutedUntil: null,
   };
 }
 
@@ -204,6 +217,54 @@ function makeBaseState(today = '2026-12-16'): UserState {
   const p2 = scheduleSrsReview(p1, 'v1_hola', false, '2026-12-19');
   assert.equal(p2.masteryLevel, 0);
   assert.equal(p2.nextReviewDate, '2026-12-20');
+}
+
+// 6. Phase 2 Curriculum completeness (Levels 1-10 + A1 Master Exam)
+{
+  assert.equal(LEVELS.length, 10);
+  assert.equal(LEVELS.every((l) => !l.comingSoon), true);
+  assert.equal(ALL_VOCAB.length, 150);
+  assert.equal(ALL_LESSONS.length, 30);
+  assert.equal(ALL_DIALOGUES.length, 10);
+  assert.equal(A1_MASTER_LEVEL.examQuestions.length, 15);
+  assert.equal(
+    LEVELS.every((l) => l.examQuestions.length === 10),
+    true
+  );
+}
+
+// 7. 15-minute mutes & alternative exercise replacements
+{
+  const now = 1_700_000_000_000;
+  const mutedState: UserState = {
+    ...makeBaseState(),
+    audioMutedUntil: now + FIFTEEN_MINUTES_MS,
+    speakingMutedUntil: now + FIFTEEN_MINUTES_MS,
+  };
+  assert.equal(isAudioTemporarilyMuted(mutedState, now), true);
+  assert.equal(isSpeakingTemporarilyMuted(mutedState, now), true);
+  assert.equal(getMuteRemainingMinutes(mutedState.audioMutedUntil, now), 15);
+
+  const after15 = now + FIFTEEN_MINUTES_MS + 1;
+  assert.equal(isAudioTemporarilyMuted(mutedState, after15), false);
+  assert.equal(isSpeakingTemporarilyMuted(mutedState, after15), false);
+
+  const listenEx = LEVELS[0].lessons[0].exercises.find((e) => e.type === 'listen')!;
+  const replacedListen = adaptExerciseForConstraints(listenEx, {
+    muteAudio: true,
+    muteSpeaking: false,
+  });
+  assert.equal(replacedListen.wasReplaced, true);
+  assert.equal(replacedListen.exercise.type, 'reading');
+
+  const pronEx = LEVELS[0].lessons[0].exercises.find((e) => e.type === 'pronounce')!;
+  const replacedPron = adaptExerciseForConstraints(pronEx, {
+    muteAudio: false,
+    muteSpeaking: true,
+  });
+  assert.equal(replacedPron.wasReplaced, true);
+  assert.equal(replacedPron.exercise.type, 'word_bank');
+  assert.equal((replacedPron.exercise.options ?? []).length >= 4, true);
 }
 
 console.log('ALL PROGRESSION & MATCHING TESTS PASSED!');

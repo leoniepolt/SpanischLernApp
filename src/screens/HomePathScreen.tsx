@@ -4,12 +4,14 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LEVELS } from '../data/curriculum';
+import { A1_MASTER_LEVEL, LEVELS } from '../data/curriculum';
 import { useApp } from '../store/AppContext';
 import { COLORS, RADII } from '../theme/colors';
 import type { RootStackParamList } from '../types/navigation';
 import {
+  getLatestExamAttemptForLevel,
   getLevelProgress,
+  getPassedExamForLevel,
   isExamUnlocked,
   isLevelUnlocked,
 } from '../utils/progression';
@@ -338,6 +340,112 @@ export const HomePathScreen: React.FC = () => {
             </View>
           );
         })}
+        {(() => {
+          const level10 = LEVELS[LEVELS.length - 1];
+          const l10Unlocked =
+            Boolean(level10) &&
+            getLevelProgress(level10, state).is100Percent &&
+            Boolean(getPassedExamForLevel(level10.id, state));
+          const masterPassed = getPassedExamForLevel(A1_MASTER_LEVEL.id, state);
+          const masterLatest = getLatestExamAttemptForLevel(A1_MASTER_LEVEL.id, state);
+          const masterNeedsRem =
+            l10Unlocked &&
+            Boolean(masterLatest) &&
+            !masterLatest?.passed &&
+            !masterLatest?.remediationCompleted;
+
+          return (
+            <View
+              style={[
+                styles.levelCard,
+                !l10Unlocked && styles.levelCardLocked,
+                masterPassed && { borderColor: COLORS.goldEdge, backgroundColor: COLORS.goldSoft },
+              ]}
+            >
+              <View style={styles.levelHeaderRow}>
+                <View style={[styles.cefrBadge, { backgroundColor: COLORS.goldSoft }]}>
+                  <Text style={[styles.cefrBadgeText, { color: COLORS.goldEdge }]}>
+                    🎓 Meilenstein A1 → A2
+                  </Text>
+                </View>
+                {masterPassed ? (
+                  <View style={styles.masteredBadge}>
+                    <Ionicons name="trophy" size={14} color={COLORS.goldEdge} />
+                    <Text style={styles.masteredText}>
+                      Bestanden ({masterPassed.scorePercent} %)
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <Text style={styles.levelTitle}>{A1_MASTER_LEVEL.title}</Text>
+              <Text style={styles.levelDesc}>{A1_MASTER_LEVEL.description}</Text>
+
+              <Pressable
+                disabled={!l10Unlocked}
+                onPress={() =>
+                  navigation.navigate('Exam', {
+                    levelId: A1_MASTER_LEVEL.id,
+                    mode: masterNeedsRem ? 'remediation' : 'exam',
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.examNode,
+                  !l10Unlocked && styles.examNodeLocked,
+                  masterNeedsRem && styles.examNodeRemediation,
+                  masterPassed && styles.examNodePassed,
+                  pressed && l10Unlocked && styles.nodePressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.nodeCircle,
+                    {
+                      backgroundColor: !l10Unlocked
+                        ? COLORS.borderDark
+                        : masterNeedsRem
+                          ? COLORS.danger
+                          : COLORS.gold,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      !l10Unlocked
+                        ? 'lock-closed'
+                        : masterNeedsRem
+                          ? 'medkit'
+                          : 'school'
+                    }
+                    size={19}
+                    color={
+                      !l10Unlocked || masterNeedsRem ? COLORS.white : COLORS.ink
+                    }
+                  />
+                </View>
+                <View style={styles.nodeInfo}>
+                  <Text style={styles.nodeTitle}>
+                    {masterNeedsRem
+                      ? 'Fehler-Übungsrunde (A1-Prüfung)'
+                      : 'A1-Gesamtprüfung starten'}
+                  </Text>
+                  <Text style={styles.nodeSub}>
+                    {!l10Unlocked
+                      ? 'Schließe erst Level 10 zu 100 % ab und bestehe die Prüfung (> 80 %).'
+                      : masterNeedsRem
+                        ? 'Letzter Versuch ≤ 80 % — Fehler üben, dann sofort neu testen'
+                        : masterPassed
+                          ? `A1 abgeschlossen mit ${masterPassed.scorePercent} %!`
+                          : '15 Aufgaben aus Level 1–10 · erfordert > 80 % (mind. 13/15)'}
+                  </Text>
+                </View>
+                {l10Unlocked ? (
+                  <Ionicons name="chevron-forward" size={20} color={COLORS.ink} />
+                ) : null}
+              </Pressable>
+            </View>
+          );
+        })()}
       </ScrollView>
     </SafeAreaView>
   );

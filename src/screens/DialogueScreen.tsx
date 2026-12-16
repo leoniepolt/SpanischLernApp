@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -18,6 +18,7 @@ import { TactileButton } from '../components/TactileButton';
 import { getDialogueById } from '../data/curriculum';
 import {
   isLiveSpeechRecognitionAvailable,
+  shouldAutoSpeakOnMount,
   speakSpanish,
   startSpanishListening,
   stopSpanishListening,
@@ -34,13 +35,19 @@ type DialogueRoute = RouteProp<RootStackParamList, 'Dialogue'>;
 export const DialogueScreen: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute<DialogueRoute>();
-  const { state, completeDialogue } = useApp();
+  const {
+    state,
+    isSpeakingMuted,
+    muteSpeakingFor15Min,
+    completeDialogue,
+  } = useApp();
 
   const dialogue = getDialogueById(route.params.dialogueId);
 
   const [visibleCount, setVisibleCount] = useState(1);
   const [userInput, setUserInput] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -51,7 +58,11 @@ export const DialogueScreen: React.FC = () => {
   const activeTurn = dialogue?.turns[visibleCount - 1];
 
   useEffect(() => {
-    if (activeTurn && activeTurn.speaker === 'app') {
+    if (
+      activeTurn &&
+      activeTurn.speaker === 'app' &&
+      shouldAutoSpeakOnMount()
+    ) {
       speakSpanish(activeTurn.textEs, state.preferSlowAudio);
     }
   }, [activeTurn, state.preferSlowAudio]);
@@ -132,9 +143,12 @@ export const DialogueScreen: React.FC = () => {
       setIsListening(true);
       startSpanishListening({
         onTranscript: (txt) => setUserInput(txt),
-        onError: (msg) => {
+        onError: (msg, shouldFocusFallback) => {
           setFeedback({ ok: false, message: msg });
           setIsListening(false);
+          if (shouldFocusFallback) {
+            inputRef.current?.focus();
+          }
         },
         onEnd: () => setIsListening(false),
       });
@@ -144,6 +158,7 @@ export const DialogueScreen: React.FC = () => {
         message:
           'Nutze unten das Mikrofon (🎙️) auf der iPhone-Tastatur oder wähle einen der Gesprächsimpulse.',
       });
+      inputRef.current?.focus();
     }
   };
 
@@ -279,14 +294,19 @@ export const DialogueScreen: React.FC = () => {
 
             <View style={styles.inputRow}>
               <TextInput
+                ref={inputRef}
                 value={userInput}
                 onChangeText={setUserInput}
-                placeholder="Sprich (🎙️) oder antworte auf Spanisch…"
+                placeholder={
+                  isSpeakingMuted
+                    ? 'Wähle einen Vorschlag oben oder antworte schriftlich…'
+                    : 'Sprich (🎙️) oder antworte auf Spanisch…'
+                }
                 placeholderTextColor={COLORS.subtle}
                 style={styles.textInput}
                 autoCorrect={false}
               />
-              {state.micEnabled ? (
+              {state.micEnabled && !isSpeakingMuted ? (
                 <Pressable
                   onPress={toggleMic}
                   style={[
@@ -302,6 +322,17 @@ export const DialogueScreen: React.FC = () => {
                 </Pressable>
               ) : null}
             </View>
+
+            {state.micEnabled && !isSpeakingMuted ? (
+              <Pressable
+                onPress={muteSpeakingFor15Min}
+                style={styles.muteRow}
+              >
+                <Text style={styles.muteRowText}>
+                  🎙️ Ich kann gerade nicht sprechen (15 Min. pausieren)
+                </Text>
+              </Pressable>
+            ) : null}
 
             <AccentKeyboardBar
               onInsert={(ch) => setUserInput((prev) => prev + ch)}
@@ -458,6 +489,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.streak,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  muteRow: {
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  muteRowText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
   },
   okMsg: {
     fontSize: 14,

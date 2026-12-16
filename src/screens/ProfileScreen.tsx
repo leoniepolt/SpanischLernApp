@@ -25,9 +25,15 @@ export const ProfileScreen: React.FC = () => {
     state,
     effectiveStreak,
     todayNewVocabCount,
+    isAudioMuted,
+    isSpeakingMuted,
+    audioMuteMinutesLeft,
+    speakingMuteMinutesLeft,
     setDailyGoal,
     toggleMicEnabled,
     togglePreferSlowAudio,
+    unmuteAudio,
+    unmuteSpeaking,
     resetProgress,
   } = useApp();
 
@@ -184,6 +190,38 @@ export const ProfileScreen: React.FC = () => {
               trackColor={{ false: COLORS.borderDark, true: COLORS.primary }}
             />
           </View>
+
+          {isAudioMuted || isSpeakingMuted ? (
+            <>
+              <View style={styles.divider} />
+              {isAudioMuted ? (
+                <View style={styles.switchRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.switchLabel}>🔇 Hören pausiert</Text>
+                    <Text style={styles.switchDesc}>
+                      Noch ca. {audioMuteMinutesLeft} Min. (Leseaufgaben aktiv)
+                    </Text>
+                  </View>
+                  <Pressable onPress={unmuteAudio} style={styles.unmuteChip}>
+                    <Text style={styles.unmuteText}>Aktivieren</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {isSpeakingMuted ? (
+                <View style={styles.switchRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.switchLabel}>🎙️ Sprechen pausiert</Text>
+                    <Text style={styles.switchDesc}>
+                      Noch ca. {speakingMuteMinutesLeft} Min. (Satzbau aktiv)
+                    </Text>
+                  </View>
+                  <Pressable onPress={unmuteSpeaking} style={styles.unmuteChip}>
+                    <Text style={styles.unmuteText}>Aktivieren</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </>
+          ) : null}
         </View>
 
         {/* BADGES */}
@@ -359,6 +397,19 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
+  },
+  unmuteChip: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+    borderWidth: 1,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  unmuteText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryEdge,
   },
   badgesGrid: {
     flexDirection: 'row',

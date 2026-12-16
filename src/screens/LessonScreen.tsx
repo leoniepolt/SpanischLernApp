@@ -10,7 +10,11 @@ import {
 import { ProgressHeader } from '../components/ProgressHeader';
 import { TactileButton } from '../components/TactileButton';
 import { getLessonById, getVocabById } from '../data/curriculum';
-import { speakSpanish, stopSpeaking } from '../services/speechService';
+import {
+  shouldAutoSpeakOnMount,
+  speakSpanish,
+  stopSpeaking,
+} from '../services/speechService';
 import {
   useApp,
   type LessonCompletionSummary,
@@ -47,7 +51,11 @@ export const LessonScreen: React.FC = () => {
   const [summary, setSummary] = useState<LessonCompletionSummary | null>(null);
 
   useEffect(() => {
-    if (stage === 'intro' && vocabList[introIndex]) {
+    if (
+      stage === 'intro' &&
+      vocabList[introIndex] &&
+      shouldAutoSpeakOnMount()
+    ) {
       speakSpanish(vocabList[introIndex].exampleEs, state.preferSlowAudio);
     }
   }, [stage, introIndex, vocabList, state.preferSlowAudio]);

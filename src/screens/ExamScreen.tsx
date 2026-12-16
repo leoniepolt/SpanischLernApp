@@ -137,7 +137,7 @@ export const ExamScreen: React.FC = () => {
                   • {activeQuestions.length} Aufgaben (Satzbau, Lückentext, Übersetzung, Hören)
                 </Text>
                 <Text style={styles.ruleLine}>
-                  • Zum Bestehen brauchst du <Text style={styles.bold}>strikt mehr als 80 %</Text> (mind. 9 von 10 richtig — 80 % reicht nicht)
+                  • Zum Bestehen brauchst du <Text style={styles.bold}>strikt mehr als 80 %</Text> (mind. {Math.floor(activeQuestions.length * 0.8) + 1} von {activeQuestions.length} richtig — 80 % reicht nicht)
                 </Text>
                 <Text style={styles.ruleLine}>
                   • Keine Tipps oder Erklärungen während der Prüfung
@@ -234,7 +234,9 @@ export const ExamScreen: React.FC = () => {
 
         <Text style={styles.subtitle}>
           {passed
-            ? `Du hast über 80 % erreicht und damit Level ${level.order + 1} auf dem Lernpfad freigeschaltet!`
+            ? level.id === 'a1-master'
+              ? '¡Enhorabuena! Du hast die A1-Gesamtprüfung mit über 80 % bestanden und bist bereit für A2!'
+              : `Du hast über 80 % erreicht und damit Level ${level.order + 1} auf dem Lernpfad freigeschaltet!`
             : 'Für den Aufstieg brauchst du strikt mehr als 80 %. Übe jetzt kurz deine verfehlten Sätze, danach kannst du sofort neu antreten.'}
         </Text>
 

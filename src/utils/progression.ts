@@ -338,6 +338,7 @@ export function computeNewlyUnlockedBadges(
     first_pronunciation: state.pronunciationSessionsCompleted >= 1,
     first_dialogue: state.completedDialogueIds.length >= 1,
     vocab_25: learnedCount >= 25,
+    vocab_100: learnedCount >= 100,
     master_l1: passedLevelIds.has('a1-l1') && getLevelProgress(levels[0], state).is100Percent,
     master_l2:
       Boolean(levels[1]) &&
@@ -347,6 +348,15 @@ export function computeNewlyUnlockedBadges(
       Boolean(levels[2]) &&
       passedLevelIds.has('a1-l3') &&
       getLevelProgress(levels[2], state).is100Percent,
+    master_l5:
+      Boolean(levels[4]) &&
+      passedLevelIds.has('a1-l5') &&
+      getLevelProgress(levels[4], state).is100Percent,
+    master_l10:
+      Boolean(levels[9]) &&
+      passedLevelIds.has('a1-l10') &&
+      getLevelProgress(levels[9], state).is100Percent,
+    a1_certificate: passedLevelIds.has('a1-master'),
   };
 
   const newlyUnlocked: string[] = [];
@@ -356,4 +366,30 @@ export function computeNewlyUnlockedBadges(
     }
   }
   return newlyUnlocked;
+}
+
+export const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+export function isAudioTemporarilyMuted(
+  state: UserState,
+  now: number = Date.now()
+): boolean {
+  return state.audioMutedUntil !== null && state.audioMutedUntil > now;
+}
+
+export function isSpeakingTemporarilyMuted(
+  state: UserState,
+  now: number = Date.now()
+): boolean {
+  return state.speakingMutedUntil !== null && state.speakingMutedUntil > now;
+}
+
+export function getMuteRemainingMinutes(
+  until: number | null,
+  now: number = Date.now()
+): number {
+  if (until === null || until <= now) {
+    return 0;
+  }
+  return Math.ceil((until - now) / 60000);
 }

@@ -11,8 +11,12 @@ import type {
 import {
   computeNewlyUnlockedBadges,
   evaluateExam,
+  FIFTEEN_MINUTES_MS,
   getEffectiveStreak,
   getLocalDateKey,
+  getMuteRemainingMinutes,
+  isAudioTemporarilyMuted,
+  isSpeakingTemporarilyMuted,
   recordNewVocabAndStreak,
   scheduleSrsReview,
   type ExamAnswerInput,
@@ -40,6 +44,8 @@ export function createInitialUserState(todayKey: string = getLocalDateKey()): Us
     pronunciationSessionsCompleted: 0,
     micEnabled: true,
     preferSlowAudio: false,
+    audioMutedUntil: null,
+    speakingMutedUntil: null,
   };
 }
 
@@ -61,10 +67,18 @@ interface AppContextValue {
   isHydrated: boolean;
   effectiveStreak: number;
   todayNewVocabCount: number;
+  isAudioMuted: boolean;
+  isSpeakingMuted: boolean;
+  audioMuteMinutesLeft: number;
+  speakingMuteMinutesLeft: number;
   completeOnboarding: (dailyGoal: DailyGoal) => void;
   setDailyGoal: (dailyGoal: DailyGoal) => void;
   toggleMicEnabled: () => void;
   togglePreferSlowAudio: () => void;
+  muteAudioFor15Min: () => void;
+  muteSpeakingFor15Min: () => void;
+  unmuteAudio: () => void;
+  unmuteSpeaking: () => void;
   completeLesson: (
     lessonId: string,
     vocabIdsInLesson: string[],
@@ -354,6 +368,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     persistState(fresh);
   };
 
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!state.audioMutedUntil && !state.speakingMutedUntil) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setNowTick(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [state.audioMutedUntil, state.speakingMutedUntil]);
+
+  const muteAudioFor15Min = () => {
+    const now = Date.now();
+    setNowTick(now);
+    persistState({ ...state, audioMutedUntil: now + FIFTEEN_MINUTES_MS });
+  };
+
+  const muteSpeakingFor15Min = () => {
+    const now = Date.now();
+    setNowTick(now);
+    persistState({ ...state, speakingMutedUntil: now + FIFTEEN_MINUTES_MS });
+  };
+
+  const unmuteAudio = () => {
+    persistState({ ...state, audioMutedUntil: null });
+  };
+
+  const unmuteSpeaking = () => {
+    persistState({ ...state, speakingMutedUntil: null });
+  };
+
+  const isAudioMuted = isAudioTemporarilyMuted(state, nowTick);
+  const isSpeakingMuted = isSpeakingTemporarilyMuted(state, nowTick);
+  const audioMuteMinutesLeft = getMuteRemainingMinutes(
+    state.audioMutedUntil,
+    nowTick
+  );
+  const speakingMuteMinutesLeft = getMuteRemainingMinutes(
+    state.speakingMutedUntil,
+    nowTick
+  );
+
   const todayKey = getLocalDateKey();
   const effectiveStreak = getEffectiveStreak(state, todayKey);
   const todayNewVocabCount =
@@ -366,10 +423,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         isHydrated,
         effectiveStreak,
         todayNewVocabCount,
+        isAudioMuted,
+        isSpeakingMuted,
+        audioMuteMinutesLeft,
+        speakingMuteMinutesLeft,
         completeOnboarding,
         setDailyGoal,
         toggleMicEnabled,
         togglePreferSlowAudio,
+        muteAudioFor15Min,
+        muteSpeakingFor15Min,
+        unmuteAudio,
+        unmuteSpeaking,
         completeLesson,
         completeDialogue,
         submitExamAttempt,

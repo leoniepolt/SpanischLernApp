@@ -5,7 +5,8 @@ export type ExerciseType =
   | 'cloze'
   | 'translate'
   | 'listen'
-  | 'pronounce';
+  | 'pronounce'
+  | 'reading';
 
 export interface VocabItem {
   id: string;
@@ -144,4 +145,6 @@ export interface UserState {
   pronunciationSessionsCompleted: number;
   micEnabled: boolean;
   preferSlowAudio: boolean;
+  audioMutedUntil: number | null;
+  speakingMutedUntil: number | null;
 }

@@ -44,6 +44,12 @@ export const BADGES: BadgeDefinition[] = [
     icon: '📚',
   },
   {
+    id: 'vocab_100',
+    title: '100-Wörter-Club',
+    description: 'Mindestens 100 spanische Vokabeln aktiv im Kontext gelernt.',
+    icon: '🧠',
+  },
+  {
     id: 'master_l1',
     title: 'Meister Level 1',
     description: 'Level 1 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
@@ -60,5 +66,23 @@ export const BADGES: BadgeDefinition[] = [
     title: 'Meister Level 3',
     description: 'Level 3 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
     icon: '🏆',
+  },
+  {
+    id: 'master_l5',
+    title: 'Halbzeit A1',
+    description: 'Level 5 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
+    icon: '🌟',
+  },
+  {
+    id: 'master_l10',
+    title: 'Alle A1-Level',
+    description: 'Level 10 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
+    icon: '👑',
+  },
+  {
+    id: 'a1_certificate',
+    title: 'A1-Zertifikat',
+    description: 'Die A1-Gesamtprüfung mit > 80 % bestanden — bereit für A2!',
+    icon: '🎓',
   },
 ];

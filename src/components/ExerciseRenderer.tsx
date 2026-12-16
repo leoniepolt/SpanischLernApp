@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import {
   isLiveSpeechRecognitionAvailable,
+  shouldAutoSpeakOnMount,
   speakSpanish,
   startSpanishListening,
   stopSpanishListening,
@@ -18,6 +19,7 @@ import {
 import { useApp } from '../store/AppContext';
 import { COLORS, RADII } from '../theme/colors';
 import type { SentenceExercise } from '../types/curriculum';
+import { adaptExerciseForConstraints } from '../utils/exerciseFallback';
 import {
   checkWrittenAnswer,
   evaluatePronunciation,
@@ -57,7 +59,24 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   examMode = false,
   onNext,
 }) => {
-  const { state } = useApp();
+  const {
+    state,
+    isAudioMuted,
+    isSpeakingMuted,
+    muteAudioFor15Min,
+    muteSpeakingFor15Min,
+  } = useApp();
+
+  const adapted = useMemo(
+    () =>
+      adaptExerciseForConstraints(exercise, {
+        muteAudio: isAudioMuted,
+        muteSpeaking: isSpeakingMuted || !state.micEnabled,
+      }),
+    [exercise, isAudioMuted, isSpeakingMuted, state.micEnabled]
+  );
+  const activeExercise = adapted.exercise;
+  const pronounceInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Shared answer state
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
@@ -74,9 +93,9 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   const [pronEval, setPronEval] = useState<PronunciationEvaluation | null>(null);
 
   const shuffledBank = useMemo(() => {
-    if (exercise.type !== 'word_bank') return [];
-    return shuffleWords(exercise.options ?? [], exercise.id);
-  }, [exercise]);
+    if (activeExercise.type !== 'word_bank') return [];
+    return shuffleWords(activeExercise.options ?? [], `${activeExercise.id}-${adapted.wasReplaced}`);
+  }, [activeExercise, adapted.wasReplaced]);
 
   useEffect(() => {
     setSelectedIndices([]);
@@ -91,55 +110,71 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
     setPronEval(null);
     stopSpanishListening();
 
-    if (exercise.type === 'listen' && exercise.sentenceEs) {
-      speakSpanish(exercise.sentenceEs, state.preferSlowAudio);
+    if (
+      activeExercise.type === 'listen' &&
+      activeExercise.sentenceEs &&
+      shouldAutoSpeakOnMount()
+    ) {
+      speakSpanish(activeExercise.sentenceEs, state.preferSlowAudio);
     }
     return () => {
       stopSpanishListening();
     };
-  }, [exercise.id, exercise.sentenceEs, exercise.type, state.preferSlowAudio]);
+  }, [
+    activeExercise.id,
+    activeExercise.sentenceEs,
+    activeExercise.type,
+    state.preferSlowAudio,
+  ]);
 
   const canCheck = useMemo(() => {
     if (checked) return false;
-    switch (exercise.type) {
+    switch (activeExercise.type) {
       case 'word_bank':
         return selectedIndices.length > 0;
       case 'cloze':
       case 'listen':
+      case 'reading':
         return selectedOption !== null;
       case 'translate':
         return textAnswer.trim().length > 0;
       case 'pronounce':
-        return !state.micEnabled || spokenText.trim().length > 0;
+        return spokenText.trim().length > 0;
     }
-  }, [checked, exercise.type, selectedIndices.length, selectedOption, textAnswer, spokenText, state.micEnabled]);
+  }, [checked, activeExercise.type, selectedIndices.length, selectedOption, textAnswer, spokenText]);
 
   const handleCheck = () => {
     let correct = false;
     let accentWarn = false;
     let pronunciationResult: PronunciationEvaluation | null = null;
 
-    if (exercise.type === 'word_bank') {
+    if (activeExercise.type === 'word_bank') {
       const built = selectedIndices.map((idx) => shuffledBank[idx]).join(' ');
-      const accepted = [exercise.correctAnswer, ...(exercise.acceptedAnswers ?? [])];
+      const accepted = [
+        activeExercise.correctAnswer,
+        ...(activeExercise.acceptedAnswers ?? []),
+      ];
       const res = checkWrittenAnswer(built, accepted);
       correct = res.isCorrect;
       accentWarn = res.accentWarning;
-    } else if (exercise.type === 'cloze' || exercise.type === 'listen') {
-      correct = selectedOption === exercise.correctAnswer;
-    } else if (exercise.type === 'translate') {
-      const accepted = [exercise.correctAnswer, ...(exercise.acceptedAnswers ?? [])];
+    } else if (
+      activeExercise.type === 'cloze' ||
+      activeExercise.type === 'listen' ||
+      activeExercise.type === 'reading'
+    ) {
+      correct = selectedOption === activeExercise.correctAnswer;
+    } else if (activeExercise.type === 'translate') {
+      const accepted = [
+        activeExercise.correctAnswer,
+        ...(activeExercise.acceptedAnswers ?? []),
+      ];
       const res = checkWrittenAnswer(textAnswer, accepted);
       correct = res.isCorrect;
       accentWarn = res.accentWarning;
-    } else if (exercise.type === 'pronounce') {
-      if (!state.micEnabled) {
-        correct = true;
-      } else {
-        const target = exercise.sentenceEs ?? exercise.correctAnswer;
-        pronunciationResult = evaluatePronunciation(spokenText, target);
-        correct = pronunciationResult.passed;
-      }
+    } else if (activeExercise.type === 'pronounce') {
+      const target = activeExercise.sentenceEs ?? activeExercise.correctAnswer;
+      pronunciationResult = evaluatePronunciation(spokenText, target);
+      correct = pronunciationResult.passed;
     }
 
     if (examMode) {
@@ -181,29 +216,35 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       setIsListening(true);
       startSpanishListening({
         onTranscript: (text) => setSpokenText(text),
-        onError: (msg) => {
+        onError: (msg, shouldFocusFallback) => {
           setMicHint(msg);
           setIsListening(false);
+          if (shouldFocusFallback) {
+            pronounceInputRef.current?.focus();
+          }
         },
         onEnd: () => setIsListening(false),
       });
     } else {
       setMicHint(
-        'Tippe unten ins Feld und nutze die iPhone-Diktierfunktion (🎙️ auf der spanischen/deutschen Tastatur) oder tippe den gesprochenen Satz kurz ein.'
+        'Tippe unten ins Feld und nutze die iPhone-Diktierfunktion (🎙️ auf der Tastatur) oder tippe den Satz kurz ein.'
       );
+      pronounceInputRef.current?.focus();
     }
   };
 
   const typeLabel =
-    exercise.type === 'word_bank'
+    activeExercise.type === 'word_bank'
       ? 'Satzbau'
-      : exercise.type === 'cloze'
+      : activeExercise.type === 'cloze'
         ? 'Lückentext im Kontext'
-        : exercise.type === 'translate'
+        : activeExercise.type === 'translate'
           ? 'Satz übersetzen'
-          : exercise.type === 'listen'
+          : activeExercise.type === 'listen'
             ? 'Hörverständnis'
-            : 'Aussprache (Mikrofon)';
+            : activeExercise.type === 'reading'
+              ? 'Leseverständnis'
+              : 'Aussprache (Mikrofon)';
 
   return (
     <View style={styles.root}>
@@ -211,14 +252,23 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.typePill}>
-          <Text style={styles.typePillText}>{typeLabel}</Text>
+        <View style={styles.pillRow}>
+          <View style={styles.typePill}>
+            <Text style={styles.typePillText}>{typeLabel}</Text>
+          </View>
+          {adapted.wasReplaced && adapted.replacementReason ? (
+            <View style={styles.replacedPill}>
+              <Text style={styles.replacedPillText}>
+                {adapted.replacementReason}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
-        <Text style={styles.prompt}>{exercise.promptDe}</Text>
+        <Text style={styles.prompt}>{activeExercise.promptDe}</Text>
 
         {/* WORD BANK */}
-        {exercise.type === 'word_bank' ? (
+        {activeExercise.type === 'word_bank' ? (
           <View style={styles.block}>
             <View style={styles.answerTray}>
               {selectedIndices.length === 0 ? (
@@ -267,20 +317,20 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
         ) : null}
 
         {/* CLOZE */}
-        {exercise.type === 'cloze' ? (
+        {activeExercise.type === 'cloze' ? (
           <View style={styles.block}>
             <View style={styles.sentenceCard}>
               <Text style={styles.sentenceEs}>
-                {(exercise.sentenceEs ?? '').replace(
+                {(activeExercise.sentenceEs ?? '').replace(
                   '___',
                   selectedOption ? `[ ${selectedOption} ]` : '______'
                 )}
               </Text>
-              {exercise.sentenceEs && !examMode ? (
+              {activeExercise.sentenceEs && !examMode && !isAudioMuted ? (
                 <AudioButton
-                  text={exercise.sentenceEs.replace(
+                  text={activeExercise.sentenceEs.replace(
                     '___',
-                    selectedOption ?? exercise.correctAnswer
+                    selectedOption ?? activeExercise.correctAnswer
                   )}
                   compact
                 />
@@ -288,7 +338,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
             </View>
 
             <View style={styles.optionsList}>
-              {(exercise.options ?? []).map((opt) => {
+              {(activeExercise.options ?? []).map((opt) => {
                 const active = selectedOption === opt;
                 return (
                   <Pressable
@@ -312,19 +362,37 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
           </View>
         ) : null}
 
-        {/* LISTEN */}
-        {exercise.type === 'listen' ? (
+        {/* LISTEN OR READING FALLBACK */}
+        {activeExercise.type === 'listen' || activeExercise.type === 'reading' ? (
           <View style={styles.block}>
-            <View style={styles.listenBox}>
-              <AudioButton
-                text={exercise.sentenceEs ?? ''}
-                label="Satz abspielen"
-                showSlow
-              />
-            </View>
+            {activeExercise.type === 'listen' ? (
+              <View style={styles.listenBox}>
+                <AudioButton
+                  text={activeExercise.sentenceEs ?? ''}
+                  label="Satz abspielen"
+                  showSlow
+                />
+                {!checked ? (
+                  <Pressable
+                    onPress={muteAudioFor15Min}
+                    style={styles.skipConstraintBtn}
+                  >
+                    <Text style={styles.skipConstraintText}>
+                      🔇 Ich kann gerade nicht hören (15 Min. pausieren)
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <View style={styles.sentenceCard}>
+                <Text style={styles.sentenceEs}>
+                  {activeExercise.sentenceEs}
+                </Text>
+              </View>
+            )}
 
             <View style={styles.optionsList}>
-              {(exercise.options ?? []).map((opt) => {
+              {(activeExercise.options ?? []).map((opt) => {
                 const active = selectedOption === opt;
                 return (
                   <Pressable
@@ -349,7 +417,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
         ) : null}
 
         {/* TRANSLATE */}
-        {exercise.type === 'translate' ? (
+        {activeExercise.type === 'translate' ? (
           <View style={styles.block}>
             <TextInput
               value={textAnswer}
@@ -368,93 +436,99 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
         ) : null}
 
         {/* PRONOUNCE */}
-        {exercise.type === 'pronounce' ? (
+        {activeExercise.type === 'pronounce' ? (
           <View style={styles.block}>
             <View style={styles.sentenceCard}>
               <Text style={styles.sentenceEs}>
-                {exercise.sentenceEs ?? exercise.correctAnswer}
+                {activeExercise.sentenceEs ?? activeExercise.correctAnswer}
               </Text>
-              <AudioButton
-                text={exercise.sentenceEs ?? exercise.correctAnswer}
-                label="Anhören"
-                showSlow
-              />
+              {!isAudioMuted ? (
+                <AudioButton
+                  text={activeExercise.sentenceEs ?? activeExercise.correctAnswer}
+                  label="Anhören"
+                  showSlow
+                />
+              ) : null}
             </View>
 
-            {state.micEnabled ? (
-              <View style={styles.micSection}>
+            <View style={styles.micSection}>
+              <Pressable
+                disabled={checked}
+                onPress={toggleMic}
+                style={[
+                  styles.micButton,
+                  isListening && styles.micButtonListening,
+                ]}
+              >
+                <Ionicons
+                  name={isListening ? 'mic' : 'mic-outline'}
+                  size={30}
+                  color={COLORS.white}
+                />
+                <Text style={styles.micButtonText}>
+                  {isListening ? 'Aufnahme läuft… (Tippen zum Stoppen)' : 'Jetzt sprechen'}
+                </Text>
+              </Pressable>
+
+              {micHint ? <Text style={styles.micHint}>{micHint}</Text> : null}
+
+              <TextInput
+                ref={pronounceInputRef}
+                value={spokenText}
+                onChangeText={setSpokenText}
+                editable={!checked}
+                placeholder="Erkannter Text / iPhone-Diktat (🎙️)…"
+                placeholderTextColor={COLORS.subtle}
+                autoCapitalize="sentences"
+                autoCorrect={false}
+                style={styles.textInput}
+              />
+
+              {!checked ? (
                 <Pressable
-                  disabled={checked}
-                  onPress={toggleMic}
-                  style={[
-                    styles.micButton,
-                    isListening && styles.micButtonListening,
-                  ]}
+                  onPress={muteSpeakingFor15Min}
+                  style={styles.skipConstraintBtn}
                 >
-                  <Ionicons
-                    name={isListening ? 'mic' : 'mic-outline'}
-                    size={30}
-                    color={COLORS.white}
-                  />
-                  <Text style={styles.micButtonText}>
-                    {isListening ? 'Aufnahme läuft… (Tippen zum Stoppen)' : 'Jetzt sprechen'}
+                  <Text style={styles.skipConstraintText}>
+                    🎙️ Ich kann gerade nicht sprechen (15 Min. pausieren)
                   </Text>
                 </Pressable>
+              ) : null}
 
-                {micHint ? <Text style={styles.micHint}>{micHint}</Text> : null}
-
-                <TextInput
-                  value={spokenText}
-                  onChangeText={setSpokenText}
-                  editable={!checked}
-                  placeholder="Erkannter Text / iPhone-Diktat (🎙️)…"
-                  placeholderTextColor={COLORS.subtle}
-                  autoCapitalize="sentences"
-                  autoCorrect={false}
-                  style={styles.textInput}
-                />
-
-                {pronEval ? (
-                  <View style={styles.pronResultBox}>
-                    <Text style={styles.pronScoreText}>
-                      Aussprache-Treffer: {pronEval.accuracyPercent} %
-                    </Text>
-                    <View style={styles.wordChipRow}>
-                      {pronEval.wordResults.map((w, idx) => (
-                        <View
-                          key={`${w.word}-${idx}`}
+              {pronEval ? (
+                <View style={styles.pronResultBox}>
+                  <Text style={styles.pronScoreText}>
+                    Aussprache-Treffer: {pronEval.accuracyPercent} %
+                  </Text>
+                  <View style={styles.wordChipRow}>
+                    {pronEval.wordResults.map((w, idx) => (
+                      <View
+                        key={`${w.word}-${idx}`}
+                        style={[
+                          styles.pronWordChip,
+                          w.matched
+                            ? styles.pronWordMatched
+                            : styles.pronWordMissed,
+                        ]}
+                      >
+                        <Text
                           style={[
-                            styles.pronWordChip,
-                            w.matched
-                              ? styles.pronWordMatched
-                              : styles.pronWordMissed,
+                            styles.pronWordText,
+                            {
+                              color: w.matched
+                                ? COLORS.primaryEdge
+                                : COLORS.dangerEdge,
+                            },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.pronWordText,
-                              {
-                                color: w.matched
-                                  ? COLORS.primaryEdge
-                                  : COLORS.dangerEdge,
-                              },
-                            ]}
-                          >
-                            {w.word}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
+                          {w.word}
+                        </Text>
+                      </View>
+                    ))}
                   </View>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.micDisabledBox}>
-                <Text style={styles.micHint}>
-                  Mikrofon-Übungen sind in deinem Profil pausiert. Hör dir den Satz oben an und tippe auf „Prüfen“, um fortzufahren.
-                </Text>
-              </View>
-            )}
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -486,17 +560,17 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
 
             {accentWarning ? (
               <Text style={styles.accentNotice}>
-                Hinweis: Achte auf den Akzent ({exercise.correctAnswer}).
+                Hinweis: Achte auf den Akzent ({activeExercise.correctAnswer}).
               </Text>
             ) : null}
 
             {!isCorrect ? (
               <Text style={styles.correctReveal}>
-                Richtige Antwort: {exercise.correctAnswer}
+                Richtige Antwort: {activeExercise.correctAnswer}
               </Text>
             ) : null}
 
-            <Text style={styles.explanation}>{exercise.explanationDe}</Text>
+            <Text style={styles.explanation}>{activeExercise.explanationDe}</Text>
 
             <TactileButton
               title="Weiter"
@@ -532,7 +606,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADII.pill,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 10,
+    alignItems: 'center',
+  },
+  replacedPill: {
+    backgroundColor: COLORS.goldSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+  },
+  replacedPillText: {
+    color: COLORS.ink,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  skipConstraintBtn: {
+    marginTop: 4,
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderDark,
+  },
+  skipConstraintText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.muted,
+    textAlign: 'center',
   },
   typePillText: {
     color: COLORS.purple,

@@ -102,9 +102,10 @@ export const VocabBookScreen: React.FC = () => {
           >
             {[
               { id: 'all', label: 'Alle' },
-              { id: 'a1-l1', label: 'Level 1' },
-              { id: 'a1-l2', label: 'Level 2' },
-              { id: 'a1-l3', label: 'Level 3' },
+              ...LEVELS.map((lvl) => ({
+                id: lvl.id,
+                label: `Level ${lvl.order}`,
+              })),
             ].map((f) => (
               <Pressable
                 key={f.id}
