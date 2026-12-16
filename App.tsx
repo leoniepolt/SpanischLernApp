@@ -8,6 +8,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogueScreen } from './src/screens/DialogueScreen';
 import { ExamScreen } from './src/screens/ExamScreen';
+import { FreeChatScreen } from './src/screens/FreeChatScreen';
 import { HomePathScreen } from './src/screens/HomePathScreen';
 import { LessonScreen } from './src/screens/LessonScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -108,6 +109,11 @@ function RootNavigator() {
         <Stack.Screen
           name="Review"
           component={ReviewScreen}
+          options={{ presentation: 'fullScreenModal' }}
+        />
+        <Stack.Screen
+          name="FreeChat"
+          component={FreeChatScreen}
           options={{ presentation: 'fullScreenModal' }}
         />
       </Stack.Navigator>

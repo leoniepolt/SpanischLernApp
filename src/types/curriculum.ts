@@ -83,7 +83,7 @@ export interface GrammarTip {
 
 export interface Level {
   id: string;
-  cefr: 'A1';
+  cefr: 'A1' | 'A2';
   order: number;
   title: string;
   description: string;
@@ -143,6 +143,8 @@ export interface UserState {
   examAttempts: ExamAttempt[];
   unlockedBadgeIds: string[];
   pronunciationSessionsCompleted: number;
+  freeChatSessionsCompleted: number;
+  geminiApiKey: string;
   micEnabled: boolean;
   preferSlowAudio: boolean;
   audioMutedUntil: number | null;

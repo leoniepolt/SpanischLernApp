@@ -16,12 +16,19 @@ const assert = {
 };
 import { AVAILABLE_AUDIO_HASHES } from '../src/data/audioHashes';
 import {
+  A1_LEVELS,
   A1_MASTER_LEVEL,
+  A2_LEVELS,
+  A2_MASTER_LEVEL,
   ALL_DIALOGUES,
   ALL_LESSONS,
   ALL_VOCAB,
   LEVELS,
 } from '../src/data/curriculum';
+import {
+  evaluateGrammarCoaching,
+  generateOfflineReply,
+} from '../src/services/conversationEngine';
 import type { UserState } from '../src/types/curriculum';
 import { hashAudioText } from '../src/utils/audioHash';
 import { adaptExerciseForConstraints } from '../src/utils/exerciseFallback';
@@ -61,6 +68,8 @@ function makeBaseState(today = '2026-12-16'): UserState {
     examAttempts: [],
     unlockedBadgeIds: [],
     pronunciationSessionsCompleted: 0,
+    freeChatSessionsCompleted: 0,
+    geminiApiKey: '',
     micEnabled: true,
     preferSlowAudio: false,
     audioMutedUntil: null,
@@ -221,14 +230,17 @@ function makeBaseState(today = '2026-12-16'): UserState {
   assert.equal(p2.nextReviewDate, '2026-12-20');
 }
 
-// 6. Phase 2 Curriculum completeness (Levels 1-10 + A1 Master Exam)
+// 6. Phase 2 & 3 Curriculum completeness (A1 10 + A2 5 = 15 levels)
 {
-  assert.equal(LEVELS.length, 10);
+  assert.equal(A1_LEVELS.length, 10);
+  assert.equal(A2_LEVELS.length, 5);
+  assert.equal(LEVELS.length, 15);
   assert.equal(LEVELS.every((l) => !l.comingSoon), true);
-  assert.equal(ALL_VOCAB.length, 150);
-  assert.equal(ALL_LESSONS.length, 30);
-  assert.equal(ALL_DIALOGUES.length, 10);
+  assert.equal(ALL_VOCAB.length, 225);
+  assert.equal(ALL_LESSONS.length, 45);
+  assert.equal(ALL_DIALOGUES.length, 15);
   assert.equal(A1_MASTER_LEVEL.examQuestions.length, 15);
+  assert.equal(A2_MASTER_LEVEL.examQuestions.length, 15);
   assert.equal(
     LEVELS.every((l) => l.examQuestions.length === 10),
     true
@@ -269,9 +281,9 @@ function makeBaseState(today = '2026-12-16'): UserState {
   assert.equal((replacedPron.exercise.options ?? []).length >= 4, true);
 }
 
-// 8. Pre-generated es-ES audio hash coverage
+// 8. Pre-generated es-ES audio hash coverage (A1 + A2)
 {
-  assert.equal(AVAILABLE_AUDIO_HASHES.size >= 250, true);
+  assert.equal(AVAILABLE_AUDIO_HASHES.size >= 850, true);
   assert.equal(
     AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[0].vocab[0].exampleEs)),
     true
@@ -280,6 +292,79 @@ function makeBaseState(today = '2026-12-16'): UserState {
     AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[9].vocab[0].exampleEs)),
     true
   );
+  assert.equal(
+    AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[10].vocab[0].exampleEs)),
+    true
+  );
+  assert.equal(
+    AVAILABLE_AUDIO_HASHES.has(hashAudioText(LEVELS[14].vocab[0].exampleEs)),
+    true
+  );
+}
+
+// 9. Strict A1 -> A2 gate & Free Chat Coach
+{
+  const l10 = LEVELS[9];
+  const baseA1Done: UserState = {
+    ...makeBaseState(),
+    completedLessonIds: l10.lessons.map((l) => l.id),
+    completedDialogueIds: [l10.dialogue!.id],
+    examAttempts: [
+      {
+        id: 'att-l10',
+        levelId: l10.id,
+        date: '2026-12-16',
+        scorePercent: 90,
+        correctCount: 9,
+        totalCount: 10,
+        passed: true,
+        failedExerciseIds: [],
+        remediationCompleted: true,
+      },
+    ],
+  };
+  assert.equal(
+    isLevelUnlocked(11, LEVELS, baseA1Done),
+    false,
+    'A2 Level 1 must stay locked until A1 Master Exam is passed >80%'
+  );
+
+  const withA1Master: UserState = {
+    ...baseA1Done,
+    examAttempts: [
+      ...baseA1Done.examAttempts,
+      {
+        id: 'att-a1-master',
+        levelId: 'a1-master',
+        date: '2026-12-16',
+        scorePercent: 87,
+        correctCount: 13,
+        totalCount: 15,
+        passed: true,
+        failedExerciseIds: [],
+        remediationCompleted: true,
+      },
+    ],
+  };
+  assert.equal(isLevelUnlocked(11, LEVELS, withA1Master), true);
+
+  assert.equal(
+    Boolean(evaluateGrammarCoaching('Soy 20 años')),
+    true
+  );
+  assert.equal(
+    Boolean(evaluateGrammarCoaching('El libro es en la mesa')),
+    true
+  );
+  assert.equal(
+    evaluateGrammarCoaching('Quiero un zumo, por favor'),
+    null
+  );
+
+  const chatRes = generateOfflineReply('cafe_madrid', 'Quiero un café, por favor.', 1);
+  assert.equal(chatRes.replyEs.length > 0, true);
+  assert.equal(chatRes.replyDe.length > 0, true);
+  assert.equal(chatRes.usedAi, false);
 }
 
 console.log('ALL PROGRESSION & MATCHING TESTS PASSED!');

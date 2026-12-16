@@ -1,10 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { A1_MASTER_LEVEL, LEVELS } from '../data/curriculum';
+import {
+  A1_LEVELS,
+  A1_MASTER_LEVEL,
+  A2_LEVELS,
+  A2_MASTER_LEVEL,
+  LEVELS,
+} from '../data/curriculum';
 import { useApp } from '../store/AppContext';
 import { COLORS, RADII } from '../theme/colors';
 import type { RootStackParamList } from '../types/navigation';
@@ -21,8 +27,16 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export const HomePathScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const { state, effectiveStreak, todayNewVocabCount } = useApp();
+  const [selectedCefr, setSelectedCefr] = useState<'A1' | 'A2'>('A1');
 
   const dailyGoalReached = todayNewVocabCount >= state.dailyGoal;
+  const visibleLevels = selectedCefr === 'A1' ? A1_LEVELS : A2_LEVELS;
+  const activeMaster =
+    selectedCefr === 'A1' ? A1_MASTER_LEVEL : A2_MASTER_LEVEL;
+  const prerequisiteLevel =
+    selectedCefr === 'A1'
+      ? A1_LEVELS[A1_LEVELS.length - 1]
+      : A2_LEVELS[A2_LEVELS.length - 1];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -61,17 +75,55 @@ export const HomePathScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.cefrSwitcher}>
+          <Pressable
+            onPress={() => setSelectedCefr('A1')}
+            style={[
+              styles.cefrTab,
+              selectedCefr === 'A1' && styles.cefrTabActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.cefrTabText,
+                selectedCefr === 'A1' && styles.cefrTabTextActive,
+              ]}
+            >
+              A1 · Grundlagen (10)
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setSelectedCefr('A2')}
+            style={[
+              styles.cefrTab,
+              selectedCefr === 'A2' && styles.cefrTabActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.cefrTabText,
+                selectedCefr === 'A2' && styles.cefrTabTextActive,
+              ]}
+            >
+              A2 · Aufbaustufe (5)
+            </Text>
+          </Pressable>
+        </View>
+
         <View style={styles.headerIntro}>
-          <Text style={styles.cefrTitle}>Spanisch A1 · Castellano</Text>
+          <Text style={styles.cefrTitle}>
+            Spanisch {selectedCefr} · Castellano
+          </Text>
           <Text style={styles.cefrSubtitle}>
             Erreiche 100 % in jedem Level und bestehe die Prüfung mit &gt; 80 %, um aufzusteigen.
           </Text>
         </View>
 
-        {LEVELS.map((level) => {
+        {visibleLevels.map((level, idxInCefr) => {
           const unlocked = isLevelUnlocked(level.order, LEVELS, state);
           const progress = getLevelProgress(level, state);
           const examStatus = isExamUnlocked(level, state);
+          const displayLevelNum = idxInCefr + 1;
 
           if (level.comingSoon) {
             return (
@@ -110,7 +162,7 @@ export const HomePathScreen: React.FC = () => {
                       !unlocked && { color: COLORS.muted },
                     ]}
                   >
-                    A1 · Level {level.order}
+                    {level.cefr} · Level {displayLevelNum}
                   </Text>
                 </View>
 
@@ -151,7 +203,9 @@ export const HomePathScreen: React.FC = () => {
                     color={COLORS.muted}
                   />
                   <Text style={styles.lockNoticeText}>
-                    Gesperrt: Schließe Level {level.order - 1} zu 100 % ab und bestehe die Abschlussprüfung mit &gt; 80 %.
+                    {level.id === 'a2-l1'
+                      ? 'Gesperrt: Schließe zuerst A1 komplett ab und bestehe die A1-Gesamtprüfung mit > 80 %.'
+                      : `Gesperrt: Schließe ${level.cefr} Level ${displayLevelNum - 1} zu 100 % ab und bestehe die Abschlussprüfung mit > 80 %.`}
                   </Text>
                 </View>
               ) : (
@@ -315,7 +369,7 @@ export const HomePathScreen: React.FC = () => {
                       <Text style={styles.nodeTitle}>
                         {examStatus.needsRemediation
                           ? 'Fehler-Übungsrunde (Pflicht)'
-                          : `Abschlussprüfung Level ${level.order}`}
+                          : `Abschlussprüfung ${level.cefr} Level ${displayLevelNum}`}
                       </Text>
                       <Text style={styles.nodeSub}>
                         {!examStatus.unlocked
@@ -341,15 +395,14 @@ export const HomePathScreen: React.FC = () => {
           );
         })}
         {(() => {
-          const level10 = LEVELS[LEVELS.length - 1];
-          const l10Unlocked =
-            Boolean(level10) &&
-            getLevelProgress(level10, state).is100Percent &&
-            Boolean(getPassedExamForLevel(level10.id, state));
-          const masterPassed = getPassedExamForLevel(A1_MASTER_LEVEL.id, state);
-          const masterLatest = getLatestExamAttemptForLevel(A1_MASTER_LEVEL.id, state);
+          const prereqUnlocked =
+            Boolean(prerequisiteLevel) &&
+            getLevelProgress(prerequisiteLevel, state).is100Percent &&
+            Boolean(getPassedExamForLevel(prerequisiteLevel.id, state));
+          const masterPassed = getPassedExamForLevel(activeMaster.id, state);
+          const masterLatest = getLatestExamAttemptForLevel(activeMaster.id, state);
           const masterNeedsRem =
-            l10Unlocked &&
+            prereqUnlocked &&
             Boolean(masterLatest) &&
             !masterLatest?.passed &&
             !masterLatest?.remediationCompleted;
@@ -358,14 +411,16 @@ export const HomePathScreen: React.FC = () => {
             <View
               style={[
                 styles.levelCard,
-                !l10Unlocked && styles.levelCardLocked,
+                !prereqUnlocked && styles.levelCardLocked,
                 masterPassed && { borderColor: COLORS.goldEdge, backgroundColor: COLORS.goldSoft },
               ]}
             >
               <View style={styles.levelHeaderRow}>
                 <View style={[styles.cefrBadge, { backgroundColor: COLORS.goldSoft }]}>
                   <Text style={[styles.cefrBadgeText, { color: COLORS.goldEdge }]}>
-                    🎓 Meilenstein A1 → A2
+                    {selectedCefr === 'A1'
+                      ? '🎓 Meilenstein A1 → A2'
+                      : '🎓 Meilenstein A2-Abschluss'}
                   </Text>
                 </View>
                 {masterPassed ? (
@@ -378,30 +433,30 @@ export const HomePathScreen: React.FC = () => {
                 ) : null}
               </View>
 
-              <Text style={styles.levelTitle}>{A1_MASTER_LEVEL.title}</Text>
-              <Text style={styles.levelDesc}>{A1_MASTER_LEVEL.description}</Text>
+              <Text style={styles.levelTitle}>{activeMaster.title}</Text>
+              <Text style={styles.levelDesc}>{activeMaster.description}</Text>
 
               <Pressable
-                disabled={!l10Unlocked}
+                disabled={!prereqUnlocked}
                 onPress={() =>
                   navigation.navigate('Exam', {
-                    levelId: A1_MASTER_LEVEL.id,
+                    levelId: activeMaster.id,
                     mode: masterNeedsRem ? 'remediation' : 'exam',
                   })
                 }
                 style={({ pressed }) => [
                   styles.examNode,
-                  !l10Unlocked && styles.examNodeLocked,
+                  !prereqUnlocked && styles.examNodeLocked,
                   masterNeedsRem && styles.examNodeRemediation,
                   masterPassed && styles.examNodePassed,
-                  pressed && l10Unlocked && styles.nodePressed,
+                  pressed && prereqUnlocked && styles.nodePressed,
                 ]}
               >
                 <View
                   style={[
                     styles.nodeCircle,
                     {
-                      backgroundColor: !l10Unlocked
+                      backgroundColor: !prereqUnlocked
                         ? COLORS.borderDark
                         : masterNeedsRem
                           ? COLORS.danger
@@ -411,7 +466,7 @@ export const HomePathScreen: React.FC = () => {
                 >
                   <Ionicons
                     name={
-                      !l10Unlocked
+                      !prereqUnlocked
                         ? 'lock-closed'
                         : masterNeedsRem
                           ? 'medkit'
@@ -419,27 +474,27 @@ export const HomePathScreen: React.FC = () => {
                     }
                     size={19}
                     color={
-                      !l10Unlocked || masterNeedsRem ? COLORS.white : COLORS.ink
+                      !prereqUnlocked || masterNeedsRem ? COLORS.white : COLORS.ink
                     }
                   />
                 </View>
                 <View style={styles.nodeInfo}>
                   <Text style={styles.nodeTitle}>
                     {masterNeedsRem
-                      ? 'Fehler-Übungsrunde (A1-Prüfung)'
-                      : 'A1-Gesamtprüfung starten'}
+                      ? `Fehler-Übungsrunde (${selectedCefr}-Prüfung)`
+                      : `${selectedCefr}-Gesamtprüfung starten`}
                   </Text>
                   <Text style={styles.nodeSub}>
-                    {!l10Unlocked
-                      ? 'Schließe erst Level 10 zu 100 % ab und bestehe die Prüfung (> 80 %).'
+                    {!prereqUnlocked
+                      ? `Schließe erst ${selectedCefr} Level ${visibleLevels.length} zu 100 % ab und bestehe die Prüfung (> 80 %).`
                       : masterNeedsRem
                         ? 'Letzter Versuch ≤ 80 % — Fehler üben, dann sofort neu testen'
                         : masterPassed
-                          ? `A1 abgeschlossen mit ${masterPassed.scorePercent} %!`
-                          : '15 Aufgaben aus Level 1–10 · erfordert > 80 % (mind. 13/15)'}
+                          ? `${selectedCefr} abgeschlossen mit ${masterPassed.scorePercent} %!`
+                          : `15 Aufgaben aus ${selectedCefr} · erfordert > 80 % (mind. 13/15)`}
                   </Text>
                 </View>
-                {l10Unlocked ? (
+                {prereqUnlocked ? (
                   <Ionicons name="chevron-forward" size={20} color={COLORS.ink} />
                 ) : null}
               </Pressable>
@@ -503,6 +558,33 @@ const styles = StyleSheet.create({
   },
   headerIntro: {
     marginBottom: 2,
+  },
+  cefrSwitcher: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.white,
+    borderRadius: RADII.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    padding: 4,
+    gap: 4,
+  },
+  cefrTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+  },
+  cefrTabActive: {
+    backgroundColor: COLORS.primarySoft,
+  },
+  cefrTabText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  cefrTabTextActive: {
+    color: COLORS.primaryEdge,
+    fontWeight: '800',
   },
   cefrTitle: {
     fontSize: 22,

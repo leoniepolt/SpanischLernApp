@@ -235,8 +235,10 @@ export const ExamScreen: React.FC = () => {
         <Text style={styles.subtitle}>
           {passed
             ? level.id === 'a1-master'
-              ? '¡Enhorabuena! Du hast die A1-Gesamtprüfung mit über 80 % bestanden und bist bereit für A2!'
-              : `Du hast über 80 % erreicht und damit Level ${level.order + 1} auf dem Lernpfad freigeschaltet!`
+              ? '¡Enhorabuena! Du hast die A1-Gesamtprüfung mit über 80 % bestanden und Sprachlevel A2 freigeschaltet!'
+              : level.id === 'a2-master'
+                ? '¡Fantástico! Du hast die A2-Gesamtprüfung mit über 80 % bestanden und das gesamte A2-Curriculum gemeistert!'
+                : `Du hast über 80 % erreicht und damit Level ${level.order + 1} auf dem Lernpfad freigeschaltet!`
             : 'Für den Aufstieg brauchst du strikt mehr als 80 %. Übe jetzt kurz deine verfehlten Sätze, danach kannst du sofort neu antreten.'}
         </Text>
 

@@ -85,4 +85,34 @@ export const BADGES: BadgeDefinition[] = [
     description: 'Die A1-Gesamtprüfung mit > 80 % bestanden — bereit für A2!',
     icon: '🎓',
   },
+  {
+    id: 'free_chat_1',
+    title: 'Freies Gespräch',
+    description: 'Deine erste freie spanische Unterhaltung abgeschlossen.',
+    icon: '🗣️',
+  },
+  {
+    id: 'vocab_200',
+    title: '200-Wörter-Meister',
+    description: 'Mindestens 200 Vokabeln im Satzkontext gelernt.',
+    icon: '📖',
+  },
+  {
+    id: 'master_a2_l1',
+    title: 'A2 gestartet',
+    description: 'A2 Level 1 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
+    icon: '🚀',
+  },
+  {
+    id: 'master_a2_l5',
+    title: 'Alle A2-Level',
+    description: 'A2 Level 5 zu 100 % beendet & Prüfung mit > 80 % bestanden.',
+    icon: '👑',
+  },
+  {
+    id: 'a2_certificate',
+    title: 'A2-Zertifikat',
+    description: 'Die A2-Gesamtprüfung mit > 80 % bestanden!',
+    icon: '🎖️',
+  },
 ];

@@ -101,6 +101,11 @@ export function isLevelUnlocked(
   const prevProgress = getLevelProgress(previous, state);
   const prevPassed = Boolean(getPassedExamForLevel(previous.id, state));
 
+  if (target.cefr === 'A2' && previous.cefr === 'A1') {
+    const a1MasterPassed = Boolean(getPassedExamForLevel('a1-master', state));
+    return prevProgress.is100Percent && prevPassed && a1MasterPassed;
+  }
+
   return prevProgress.is100Percent && prevPassed;
 }
 
@@ -337,8 +342,10 @@ export function computeNewlyUnlockedBadges(
     streak_7: state.longestStreak >= 7,
     first_pronunciation: state.pronunciationSessionsCompleted >= 1,
     first_dialogue: state.completedDialogueIds.length >= 1,
+    free_chat_1: state.freeChatSessionsCompleted >= 1,
     vocab_25: learnedCount >= 25,
     vocab_100: learnedCount >= 100,
+    vocab_200: learnedCount >= 200,
     master_l1: passedLevelIds.has('a1-l1') && getLevelProgress(levels[0], state).is100Percent,
     master_l2:
       Boolean(levels[1]) &&
@@ -357,6 +364,15 @@ export function computeNewlyUnlockedBadges(
       passedLevelIds.has('a1-l10') &&
       getLevelProgress(levels[9], state).is100Percent,
     a1_certificate: passedLevelIds.has('a1-master'),
+    master_a2_l1:
+      Boolean(levels[10]) &&
+      passedLevelIds.has('a2-l1') &&
+      getLevelProgress(levels[10], state).is100Percent,
+    master_a2_l5:
+      Boolean(levels[14]) &&
+      passedLevelIds.has('a2-l5') &&
+      getLevelProgress(levels[14], state).is100Percent,
+    a2_certificate: passedLevelIds.has('a2-master'),
   };
 
   const newlyUnlocked: string[] = [];

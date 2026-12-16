@@ -42,6 +42,8 @@ export function createInitialUserState(todayKey: string = getLocalDateKey()): Us
     examAttempts: [],
     unlockedBadgeIds: [],
     pronunciationSessionsCompleted: 0,
+    freeChatSessionsCompleted: 0,
+    geminiApiKey: '',
     micEnabled: true,
     preferSlowAudio: false,
     audioMutedUntil: null,
@@ -103,6 +105,10 @@ interface AppContextValue {
     outcomes: VocabExerciseOutcome[],
     xpEarned: number
   ) => { newlyUnlockedBadges: BadgeDefinition[] };
+  recordFreeChatSession: (
+    xpEarned: number
+  ) => { newlyUnlockedBadges: BadgeDefinition[] };
+  setGeminiApiKey: (key: string) => void;
   resetProgress: () => void;
 }
 
@@ -363,6 +369,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     return { newlyUnlockedBadges };
   };
 
+  const recordFreeChatSession = (xpEarned: number) => {
+    const candidate: UserState = {
+      ...state,
+      totalXp: state.totalXp + xpEarned,
+      freeChatSessionsCompleted: state.freeChatSessionsCompleted + 1,
+    };
+    const { finalState, newlyUnlockedBadges } = applyBadges(candidate);
+    persistState(finalState);
+    return { newlyUnlockedBadges };
+  };
+
+  const setGeminiApiKey = (key: string) => {
+    persistState({ ...state, geminiApiKey: key.trim() });
+  };
+
   const resetProgress = () => {
     const fresh = createInitialUserState();
     persistState(fresh);
@@ -441,6 +462,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         completeExamRemediation,
         recordSrsReview,
         recordPronunciationPractice,
+        recordFreeChatSession,
+        setGeminiApiKey,
         resetProgress,
       }}
     >

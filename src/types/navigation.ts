@@ -11,4 +11,5 @@ export type RootStackParamList = {
   Dialogue: { dialogueId: string };
   Exam: { levelId: string; mode: 'exam' | 'remediation' };
   Review: { mode: 'srs' | 'pronunciation' };
+  FreeChat: { scenarioId?: string };
 };

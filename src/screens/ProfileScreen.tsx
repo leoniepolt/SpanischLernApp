@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -34,8 +35,12 @@ export const ProfileScreen: React.FC = () => {
     togglePreferSlowAudio,
     unmuteAudio,
     unmuteSpeaking,
+    setGeminiApiKey,
     resetProgress,
   } = useApp();
+
+  const [apiKeyDraft, setApiKeyDraft] = useState(state.geminiApiKey);
+  const [apiSaved, setApiSaved] = useState(false);
 
   const learnedCount = Object.keys(state.vocabProgress).length;
 
@@ -224,6 +229,52 @@ export const ProfileScreen: React.FC = () => {
           ) : null}
         </View>
 
+        {/* OPTIONAL AI CONVERSATION KEY */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Freie KI-Unterhaltung (Optional)</Text>
+          <Text style={styles.cardSub}>
+            Der Spanisch-Chat funktioniert bereits 100 % offline. Optional kannst du hier deinen eigenen Gemini API-Key eingeben, um online komplett offene KI-Gespräche zu führen (wird nur lokal auf deinem iPhone gespeichert).
+          </Text>
+          <TextInput
+            value={apiKeyDraft}
+            onChangeText={(txt) => {
+              setApiKeyDraft(txt);
+              setApiSaved(false);
+            }}
+            placeholder="AIza… (optional leer lassen für Offline-Coach)"
+            placeholderTextColor={COLORS.subtle}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.apiInput}
+          />
+          <View style={styles.apiBtnRow}>
+            <Pressable
+              onPress={() => {
+                setGeminiApiKey(apiKeyDraft);
+                setApiSaved(true);
+              }}
+              style={styles.unmuteChip}
+            >
+              <Text style={styles.unmuteText}>
+                {apiSaved ? '✓ Gespeichert' : 'Key speichern'}
+              </Text>
+            </Pressable>
+            {state.geminiApiKey ? (
+              <Pressable
+                onPress={() => {
+                  setApiKeyDraft('');
+                  setGeminiApiKey('');
+                  setApiSaved(false);
+                }}
+                style={styles.clearChip}
+              >
+                <Text style={styles.clearText}>Offline-Modus nutzen</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
         {/* BADGES */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
@@ -410,6 +461,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.primaryEdge,
+  },
+  apiInput: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.borderDark,
+    borderWidth: 1.5,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: COLORS.ink,
+  },
+  apiBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
+  clearChip: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.borderDark,
+    borderWidth: 1,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  clearText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
   },
   badgesGrid: {
     flexDirection: 'row',

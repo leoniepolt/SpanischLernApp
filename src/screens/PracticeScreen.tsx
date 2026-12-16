@@ -28,6 +28,26 @@ export const PracticeScreen: React.FC = () => {
           Halte deinen Wortschatz mit Spaced Repetition aktiv und übe freies Sprechen im Alltag.
         </Text>
 
+        {/* FREE CONVERSATION CARD */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={[styles.iconBox, { backgroundColor: COLORS.purpleSoft }]}>
+              <Ionicons name="chatbubble-ellipses" size={24} color={COLORS.purple} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Freie Unterhaltung (Spanisch-Chat)</Text>
+              <Text style={styles.cardDesc}>
+                Führe freie Alltagsgespräche mit sofortigen Grammatik-Tipps — 100 % offline oder optional mit KI.
+              </Text>
+            </View>
+          </View>
+          <TactileButton
+            title="Freies Gespräch starten"
+            onPress={() => navigation.navigate('FreeChat', {})}
+            variant="gold"
+          />
+        </View>
+
         {/* SRS REVIEW CARD */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -99,7 +119,7 @@ export const PracticeScreen: React.FC = () => {
             >
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.dialogueLevel}>
-                  A1 · Level {level.order} {done ? '· ✅ Abgeschlossen' : ''}
+                  {level.cefr} · Level {level.order} {done ? '· ✅ Abgeschlossen' : ''}
                 </Text>
                 <Text style={styles.dialogueTitle}>{level.dialogue!.title}</Text>
                 <Text style={styles.dialogueDesc}>

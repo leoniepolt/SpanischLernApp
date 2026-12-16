@@ -1,11 +1,11 @@
 # Game Design Document (GDD): Spanisch-Lern-App für iOS
 
-**Projektname (Arbeitstitel):** ¡Vamos! – Spanisch lernen im Kontext `[Offen: finaler App-Name & Design-Stil]`  
-**Plattform:** iOS (iPhone / iPad) – **React Native + Expo (TypeScript)**  
+**Projektname:** ¡Vamos! – Spanisch lernen im Kontext  
+**Plattform:** iOS (iPhone / iPad) – **React Native + Expo (TypeScript) als installierbare iOS-PWA (GitHub Pages Auto-Deploy)**  
 **Ausgangssprache → Zielsprache:** Deutsch → **Europäisches Spanisch (Spanien / Castellano, inkl. *vosotros*)**  
-**Startniveau:** GER A1 (Anfänger)  
-**Speicherung & Audio:** Rein lokal/offline auf dem iPhone, automatische Sprachausgabe (`es-ES` TTS) & Mikrofon-Aussprache/Dialoge  
-**Dokument-Status:** v1.1 (Kernentscheidungen festgelegt)
+**Sprachniveaus:** GER **A1** (10 Level) & **A2** (5 Level) + Gesamtprüfungen  
+**Speicherung & Audio:** Lokal/offline auf dem iPhone, vorab generierte `es-ES`-MP3s (`public/audio/`), Mikrofon-Aufnahme + Live-Pegel & Selbst-Vergleich sowie 15-Minuten-Audio/Sprech-Pausenmodus  
+**Dokument-Status:** v2.0 (Phase 1, 2 & 3 umgesetzt)
 
 ---
 
@@ -180,21 +180,17 @@ Um den Fokus auf nachhaltiges, frustfreies Lernen und echte Beherrschung zu lege
 
 ---
 
-## 9. Phasenplan
+## 9. Umgesetzter Projektstand (Phasen 1–3)
 
-- **Phase 1 – MVP (Spielbarer Kern):**
-  - Expo-TypeScript-Projektsetup inkl. lokaler SQLite-Persistenz und iOS-TTS (`es-ES`)
-  - Onboarding mit Tagesziel-Wahl (**5 / 10 / 15**)
-  - Lernpfad mit **Level 1–3 von A1** (Europäisches Spanisch, vollständige Vokabeln, Beispielsätze, Satzübungen, erste Aussprache- & Dialogübungen)
-  - Striktes Mastery-Gate: **100 % Level-Fortschritt** + **Abschlussprüfung (> 80 %)** inkl. **Pflicht-Fehler-Übungsrunde** bei $\le 80\%$
-  - Strenger Tages-Streak (ab vollem Tagesziel), XP, erste Badges & Vokabelbuch
-- **Phase 2 – Vollständiges A1, SRS & Mikrofon-Feinschliff:**
-  - Ausbau auf alle **10 A1-Level** (~450 Vokabeln) + A1-Gesamtprüfung
-  - Vollständiger SRS-Wiederholungstrainer für gelernte Wörter
-  - Expo Development Build mit nativem `SFSpeechRecognizer` (`es-ES`) für flüssiges Aussprache- und Dialog-Feedback auf dem iPhone
-- **Phase 3 – Erweiterungen:**
-  - Sprachlevel **A2** (und folgende) nach demselben Baukastenprinzip
-  - Optional: Freie KI-gestützte Unterhaltungen (Online-Modus) zusätzlich zu den Offline-Dialogen
+- **Phase 1 – MVP (Abgeschlossen):**
+  - Expo-TypeScript-Projektsetup, Onboarding mit Tagesziel-Wahl (**5 / 10 / 15**), strenges Mastery-Gate (**100 %** + **Abschlussprüfung > 80 %** inkl. Pflicht-Fehler-Übungsrunde), strenger Tages-Streak, XP & Badges.
+- **Phase 2 – Vollständiges A1, iOS-PWA & Audio/Mikrofon-Upgrade (Abgeschlossen):**
+  - Alle **10 A1-Level** (150 Vokabeln, 30 Lektionen, 10 Alltagsdialoge, 10 Prüfungen + **A1-Gesamtprüfung**).
+  - **Installierbare iOS-PWA** mit Service Worker, Auto-Updates & GitHub-Pages-Deployment.
+  - **898 vorab generierte `es-ES`-MP3-Clips** für zuverlässiges iPhone-Audio + **Mikrofon-Aufnahme mit Live-Pegel & Selbst-Vergleich** sowie **15-Minuten-Pause** („Gerade nicht hören / sprechen“) mit automatischen Lese-/Satzbau-Ersatzaufgaben.
+- **Phase 3 – A2-Aufbaustufe & Freie Unterhaltung (Abgeschlossen):**
+  - **5 komplette A2-Level** (*Pretérito Perfecto*, *Reisen & Hotel*, *Indefinido*, *Vergleiche & Meinungen*, *Zukunft mit ir a* + **A2-Gesamtprüfung**), strikt freigeschaltet nach bestandener A1-Gesamtprüfung (> 80 %).
+  - **Freie Spanisch-Unterhaltung (`FreeChatScreen`):** 4 Alltagsszenarien mit sofortigem Grammatik-Coaching — 100 % offline nutzbar oder optional mit eigenem Gemini API-Key im Profil.
 
 ---
 

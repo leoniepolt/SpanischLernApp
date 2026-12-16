@@ -30,7 +30,16 @@ export const VocabBookScreen: React.FC = () => {
     const q = query.trim().toLowerCase();
     return ALL_VOCAB.filter((item) => {
       if (!learnedIds.has(item.id)) return false;
-      if (levelFilter !== 'all' && item.levelId !== levelFilter) return false;
+      if (levelFilter === 'cefr-a1' && !item.levelId.startsWith('a1-')) return false;
+      if (levelFilter === 'cefr-a2' && !item.levelId.startsWith('a2-')) return false;
+      if (
+        levelFilter !== 'all' &&
+        levelFilter !== 'cefr-a1' &&
+        levelFilter !== 'cefr-a2' &&
+        item.levelId !== levelFilter
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.es.toLowerCase().includes(q) ||
@@ -102,9 +111,11 @@ export const VocabBookScreen: React.FC = () => {
           >
             {[
               { id: 'all', label: 'Alle' },
+              { id: 'cefr-a1', label: 'A1' },
+              { id: 'cefr-a2', label: 'A2' },
               ...LEVELS.map((lvl) => ({
                 id: lvl.id,
-                label: `Level ${lvl.order}`,
+                label: `${lvl.cefr} · L${lvl.order}`,
               })),
             ].map((f) => (
               <Pressable
@@ -181,7 +192,7 @@ export const VocabBookScreen: React.FC = () => {
           {unlockedGrammarLevels.map((lvl) => (
             <View key={lvl.id} style={styles.grammarSection}>
               <Text style={styles.grammarLevelTitle}>
-                A1 · Level {lvl.order}: {lvl.title}
+                {lvl.cefr} · Level {lvl.order}: {lvl.title}
               </Text>
               {lvl.grammarTips.map((tip) => (
                 <View key={tip.id} style={styles.grammarCard}>
