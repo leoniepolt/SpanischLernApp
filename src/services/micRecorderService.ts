@@ -135,32 +135,60 @@ export async function startMicRecording(
   }
 }
 
-export function stopMicRecording(): Promise<{ audioUrl: string | null }> {
+function blobToBase64(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = typeof reader.result === 'string' ? reader.result : '';
+        const idx = res.indexOf('base64,');
+        resolve(idx !== -1 ? res.slice(idx + 7) : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export interface StopMicResult {
+  audioUrl: string | null;
+  audioBase64: string | null;
+  mimeType: string;
+}
+
+export function stopMicRecording(): Promise<StopMicResult> {
   return new Promise((resolve) => {
     const recorder = activeRecorder;
     if (!recorder || recorder.state === 'inactive') {
       cleanupResources();
-      resolve({ audioUrl: null });
+      resolve({ audioUrl: null, audioBase64: null, mimeType: 'audio/mp4' });
       return;
     }
 
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       const mimeType = recorder.mimeType || 'audio/mp4';
       const blob = new Blob(recordedChunks, { type: mimeType });
       recordedChunks = [];
       cleanupResources();
       if (blob.size === 0) {
-        resolve({ audioUrl: null });
+        resolve({ audioUrl: null, audioBase64: null, mimeType });
         return;
       }
-      resolve({ audioUrl: URL.createObjectURL(blob) });
+      const audioBase64 = await blobToBase64(blob);
+      resolve({
+        audioUrl: URL.createObjectURL(blob),
+        audioBase64,
+        mimeType,
+      });
     };
 
     try {
       recorder.stop();
     } catch {
       cleanupResources();
-      resolve({ audioUrl: null });
+      resolve({ audioUrl: null, audioBase64: null, mimeType: 'audio/mp4' });
     }
   });
 }

@@ -26,8 +26,10 @@ import {
   LEVELS,
 } from '../src/data/curriculum';
 import {
+  evaluateFreeChatTurn,
   evaluateGrammarCoaching,
   generateOfflineReply,
+  validateUserSpanishTurn,
 } from '../src/services/conversationEngine';
 import type { UserState } from '../src/types/curriculum';
 import { hashAudioText } from '../src/utils/audioHash';
@@ -367,4 +369,62 @@ function makeBaseState(today = '2026-12-16'): UserState {
   assert.equal(chatRes.usedAi, false);
 }
 
-console.log('ALL PROGRESSION & MATCHING TESTS PASSED!');
+// 10. Strict Spanish turn validation & mandatory retry flow
+async function runAsyncTests() {
+  assert.equal(validateUserSpanishTurn('Ich möchte einen Kaffee').isValid, false);
+
+  const ageErr = validateUserSpanishTurn('Soy 20 años');
+  assert.equal(ageErr.isValid, false);
+  assert.equal(ageErr.correctedSentenceEs, 'Tengo 20 años');
+
+  assert.equal(validateUserSpanishTurn('El libro es en la mesa').isValid, false);
+  assert.equal(validateUserSpanishTurn('Voy a el supermercado').isValid, false);
+  assert.equal(validateUserSpanishTurn('Quiero un casa').isValid, false);
+  assert.equal(validateUserSpanishTurn('He hacido deporte').isValid, false);
+  assert.equal(validateUserSpanishTurn('Quiero un café, por favor.').isValid, true);
+
+  // Offline FreeChat turn: mistake must NOT advance conversation
+  const failedTurn = await evaluateFreeChatTurn(
+    'neue_freunde',
+    [],
+    { text: 'Soy 20 años' },
+    '',
+    null
+  );
+  assert.equal(failedTurn.accepted, false);
+  assert.equal(failedTurn.correctedSentenceEs, 'Tengo 20 años');
+
+  // Repeating something unrelated still keeps pending correction active
+  const wrongRetry = await evaluateFreeChatTurn(
+    'neue_freunde',
+    [],
+    { text: 'Hola amigo' },
+    '',
+    {
+      correctedSentenceEs: failedTurn.correctedSentenceEs!,
+      correctionDe: failedTurn.correctionDe!,
+    }
+  );
+  assert.equal(wrongRetry.accepted, false);
+
+  // Repeating the corrected Spanish sentence advances the chat
+  const goodRetry = await evaluateFreeChatTurn(
+    'neue_freunde',
+    [],
+    { text: 'Tengo 20 años' },
+    '',
+    {
+      correctedSentenceEs: failedTurn.correctedSentenceEs!,
+      correctionDe: failedTurn.correctionDe!,
+    }
+  );
+  assert.equal(goodRetry.accepted, true);
+  assert.equal(Boolean(goodRetry.replyEs && goodRetry.replyEs.length > 0), true);
+
+  console.log('ALL PROGRESSION & MATCHING TESTS PASSED!');
+}
+
+runAsyncTests().catch((err) => {
+  console.error(err);
+  throw err;
+});

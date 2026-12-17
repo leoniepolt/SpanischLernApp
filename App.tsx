@@ -4,7 +4,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogueScreen } from './src/screens/DialogueScreen';
 import { ExamScreen } from './src/screens/ExamScreen';
@@ -34,7 +34,12 @@ function MainTabs() {
           borderTopColor: COLORS.border,
           borderTopWidth: 1.5,
           backgroundColor: COLORS.white,
-          paddingTop: 4,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === 'web' ? 10 : 6,
+          height: Platform.OS === 'web' ? 64 : undefined,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarLabelStyle: {
           fontSize: 11,

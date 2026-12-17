@@ -199,15 +199,12 @@ function getWebSpeechRecognitionConstructor(): any | null {
 }
 
 export function isLiveSpeechRecognitionAvailable(): boolean {
-  if (isIosStandalonePwa()) {
-    // Apple disables webkitSpeechRecognition inside iOS Home-Screen standalone PWAs
-    return false;
-  }
   return Boolean(getWebSpeechRecognitionConstructor());
 }
 
 export interface ListeningCallbacks {
   onTranscript: (text: string) => void;
+  onFinalTranscript?: (text: string) => void;
   onError: (message: string, shouldFocusFallback?: boolean) => void;
   onEnd: () => void;
 }
@@ -244,6 +241,7 @@ export function startSpanishListening(callbacks: ListeningCallbacks): boolean {
 
     let gotTranscript = false;
     let gotError = false;
+    let latestTranscript = '';
 
     recognition.onresult = (event: any) => {
       let transcript = '';
@@ -253,6 +251,7 @@ export function startSpanishListening(callbacks: ListeningCallbacks): boolean {
       const trimmed = transcript.trim();
       if (trimmed) {
         gotTranscript = true;
+        latestTranscript = trimmed;
         callbacks.onTranscript(trimmed);
       }
     };
@@ -282,9 +281,11 @@ export function startSpanishListening(callbacks: ListeningCallbacks): boolean {
 
     recognition.onend = () => {
       activeWebRecognition = null;
-      if (!gotTranscript && !gotError) {
+      if (gotTranscript && !gotError && latestTranscript) {
+        callbacks.onFinalTranscript?.(latestTranscript);
+      } else if (!gotTranscript && !gotError) {
         callbacks.onError(
-          'Es wurde keine Sprache erkannt. Nutze unten „Stimme aufnehmen“ oder 🎙️ auf deiner iPhone-Tastatur.',
+          'Es wurde keine Sprache erkannt. Nutze 🎙️ auf deiner iPhone-Tastatur oder hinterlege deinen Gemini-Key im Profil für direktes 1-Tap-Mikrofon.',
           true
         );
       }

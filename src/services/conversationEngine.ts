@@ -1,4 +1,4 @@
-import { normalizeSpanish } from '../utils/spanishMatch';
+import { evaluatePronunciation, normalizeSpanish } from '../utils/spanishMatch';
 
 export interface FreeChatScenario {
   id: string;
@@ -399,4 +399,504 @@ Antworte ausschließlich als gültiges JSON mit genau diesen 4 Feldern:
   } catch {
     return offlineFallback;
   }
+}
+
+export interface TurnValidationResult {
+  isValid: boolean;
+  correctionDe?: string;
+  correctedSentenceEs?: string;
+}
+
+const GERMAN_WORDS = new Set([
+  'ich',
+  'möchte',
+  'mochte',
+  'bin',
+  'habe',
+  'nicht',
+  'danke',
+  'bitte',
+  'guten',
+  'heiße',
+  'heisse',
+  'wohne',
+  'einen',
+  'eine',
+  'und',
+  'oder',
+  'wie',
+  'geht',
+  'kann',
+  'spreche',
+  'kaffee',
+  'wasser',
+  'hallo',
+]);
+
+const FEMININE_NOUNS = [
+  'camisa',
+  'casa',
+  'mesa',
+  'reserva',
+  'habitación',
+  'habitacion',
+  'maleta',
+  'playa',
+  'fruta',
+  'cuenta',
+  'tienda',
+  'chaqueta',
+  'silla',
+  'cama',
+  'ventana',
+  'puerta',
+  'ciudad',
+  'calle',
+  'plaza',
+  'estación',
+  'estacion',
+  'farmacia',
+  'cabeza',
+  'mano',
+];
+
+const MASCULINE_NOUNS = [
+  'café',
+  'cafe',
+  'zumo',
+  'pan',
+  'libro',
+  'coche',
+  'hotel',
+  'billete',
+  'pasaporte',
+  'baño',
+  'bano',
+  'ordenador',
+  'vuelo',
+  'restaurante',
+  'supermercado',
+  'tren',
+  'autobús',
+  'autobus',
+  'médico',
+  'medico',
+  'proyecto',
+  'sueño',
+  'sueno',
+];
+
+function preserveCapReplace(
+  source: string,
+  pattern: RegExp,
+  replacement: string | ((...args: string[]) => string)
+): string {
+  return source.replace(pattern, replacement as any);
+}
+
+/**
+ * Strictly validates a learner's Spanish turn and produces a corrected sentence
+ * when a common German-to-Spanish or A1/A2 grammar mistake is detected.
+ */
+export function validateUserSpanishTurn(userEs: string): TurnValidationResult {
+  const trimmed = userEs.trim();
+  const norm = normalizeSpanish(trimmed, false);
+  if (!norm || norm.length < 2) {
+    return {
+      isValid: false,
+      correctionDe: 'Bitte sprich oder schreibe einen kurzen spanischen Satz.',
+      correctedSentenceEs: 'Hola, ¿qué tal?',
+    };
+  }
+
+  // Check if user accidentally dictated in German
+  const words = norm.split(' ').filter(Boolean);
+  const germanHits = words.filter((w) => GERMAN_WORDS.has(w));
+  if (
+    germanHits.length >= 2 ||
+    (words.length <= 3 && germanHits.some((w) => w !== 'hallo'))
+  ) {
+    return {
+      isValid: false,
+      correctionDe:
+        'Das klingt nach Deutsch — bitte antworte auf Spanisch! (Tipp: Stelle beim Diktieren deine iPhone-Tastatur auf Spanisch.)',
+      correctedSentenceEs: 'Quiero un café, por favor.',
+    };
+  }
+
+  // 1. Alter mit ser/estar statt tener
+  if (
+    /\b(soy|eres|es|estoy)\s+(\d+|veinte|diez|treinta|quince)\s+anos?\b/.test(
+      norm
+    )
+  ) {
+    const fixed = preserveCapReplace(
+      trimmed,
+      /\b(soy|eres|es|estoy)\s+(\d+|veinte|diez|treinta|quince)\s+a[nñ]os?\b/i,
+      (_m, _v, num) => `tengo ${num} años`
+    );
+    return {
+      isValid: false,
+      correctionDe:
+        'Für das Alter nutzt man im Spanischen „tener“ (Tengo … años), nicht „ser/estar“.',
+      correctedSentenceEs:
+        fixed.charAt(0).toUpperCase() + fixed.slice(1),
+    };
+  }
+
+  // 2. Ort mit ser statt estar
+  if (
+    /\b(es|son)\s+en\s+(el|la|los|las|mi|tu|madrid|espana|alemania|casa)\b/.test(
+      norm
+    )
+  ) {
+    const fixed = trimmed
+      .replace(/\bes\s+en\b/gi, 'está en')
+      .replace(/\bson\s+en\b/gi, 'están en');
+    return {
+      isValid: false,
+      correctionDe:
+        'Für Orte („wo ist etwas?“) nutzt man immer „estar“ (está / están en …), nicht „ser“.',
+      correctedSentenceEs: fixed,
+    };
+  }
+
+  // 3. Verschmelzungen a el -> al, de el -> del
+  if (/\ba el\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe:
+        'Denk an die Verschmelzung: „a + el“ wird im Spanischen immer zu „al“.',
+      correctedSentenceEs: trimmed.replace(/\ba el\b/gi, 'al'),
+    };
+  }
+  if (/\bde el\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe:
+        'Denk an die Verschmelzung: „de + el“ wird im Spanischen immer zu „del“.',
+      correctedSentenceEs: trimmed.replace(/\bde el\b/gi, 'del'),
+    };
+  }
+
+  // 4. agua frío -> agua fría
+  if (/\bagua\s+frio\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe:
+        '„agua“ ist weiblich — deshalb sagt man „agua fría“ (mit -a am Ende).',
+      correctedSentenceEs: trimmed.replace(/agua\s+fr[ií]o/gi, 'agua fría'),
+    };
+  }
+
+  // 5. me gusta + Plural -> me gustan
+  if (/\bme gusta (los|las|mis|tus|unos|unas)\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe:
+        'Vor Plural-Wörtern wird „me gusta“ zu „me gustan“.',
+      correctedSentenceEs: trimmed.replace(/\bme gusta\b/gi, 'me gustan'),
+    };
+  }
+
+  // 6. me duele + Plural -> me duelen
+  if (/\bme duele (los|las|mis|tus)\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe:
+        'Bei mehreren Körperteilen (Plural) heißt es „me duelen“ statt „me duele“.',
+      correctedSentenceEs: trimmed.replace(/\bme duele\b/gi, 'me duelen'),
+    };
+  }
+
+  // 7. más bueno / más malo -> mejor / peor
+  if (/\bmas bueno\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe: 'Statt „más bueno“ sagt man auf Spanisch immer „mejor“.',
+      correctedSentenceEs: trimmed.replace(/m[aá]s bueno/gi, 'mejor'),
+    };
+  }
+  if (/\bmas malo\b/.test(norm)) {
+    return {
+      isValid: false,
+      correctionDe: 'Statt „más malo“ sagt man auf Spanisch immer „peor“.',
+      correctedSentenceEs: trimmed.replace(/m[aá]s malo/gi, 'peor'),
+    };
+  }
+
+  // 8. Falscher Artikel un/una bei A1/A2-Nomen
+  const femRegex = new RegExp(
+    `\\b(un|el)\\s+(${FEMININE_NOUNS.join('|')})\\b`,
+    'i'
+  );
+  const femMatch = trimmed.match(femRegex);
+  if (femMatch) {
+    const wrongArt = femMatch[1].toLowerCase();
+    const rightArt = wrongArt === 'un' ? 'una' : 'la';
+    const fixed = trimmed.replace(
+      femRegex,
+      `${femMatch[1][0] === femMatch[1][0].toUpperCase() ? rightArt[0].toUpperCase() + rightArt.slice(1) : rightArt} $2`
+    );
+    return {
+      isValid: false,
+      correctionDe: `„${femMatch[2]}“ ist im Spanischen weiblich — nutze „${rightArt} ${femMatch[2]}“.`,
+      correctedSentenceEs: fixed,
+    };
+  }
+
+  const mascRegex = new RegExp(
+    `\\b(una|la)\\s+(${MASCULINE_NOUNS.join('|')})\\b`,
+    'i'
+  );
+  const mascMatch = trimmed.match(mascRegex);
+  if (mascMatch) {
+    const wrongArt = mascMatch[1].toLowerCase();
+    const rightArt = wrongArt === 'una' ? 'un' : 'el';
+    const fixed = trimmed.replace(
+      mascRegex,
+      `${mascMatch[1][0] === mascMatch[1][0].toUpperCase() ? rightArt[0].toUpperCase() + rightArt.slice(1) : rightArt} $2`
+    );
+    return {
+      isValid: false,
+      correctionDe: `„${mascMatch[2]}“ ist im Spanischen männlich — nutze „${rightArt} ${mascMatch[2]}“.`,
+      correctedSentenceEs: fixed,
+    };
+  }
+
+  // 9. Falsche unregelmäßige Partizipien
+  const participleMap: Array<[RegExp, string, string]> = [
+    [/\bhacido\b/gi, 'hecho', 'hacer'],
+    [/\bescribido\b/gi, 'escrito', 'escribir'],
+    [/\bvolvido\b/gi, 'vuelto', 'volver'],
+    [/\bvido\b/gi, 'visto', 'ver'],
+  ];
+  for (const [pat, right, inf] of participleMap) {
+    if (pat.test(trimmed)) {
+      return {
+        isValid: false,
+        correctionDe: `Unregelmäßiges Partizip von „${inf}“: es heißt „${right}“.`,
+        correctedSentenceEs: trimmed.replace(pat, right),
+      };
+    }
+  }
+
+  // 10. Subjekt-Verb-Fehler mit "yo"
+  const yoVerbMap: Array<[RegExp, string, string]> = [
+    [/\byo\s+(eres|es)\b/gi, 'yo soy', 'ich bin = (yo) soy'],
+    [/\byo\s+tienes\b/gi, 'yo tengo', 'ich habe = (yo) tengo'],
+    [/\byo\s+hablas\b/gi, 'yo hablo', 'ich spreche = (yo) hablo'],
+    [/\byo\s+comes\b/gi, 'yo como', 'ich esse = (yo) como'],
+    [/\byo\s+vives\b/gi, 'yo vivo', 'ich wohne = (yo) vivo'],
+    [/\byo\s+vas\b/gi, 'yo voy', 'ich gehe = (yo) voy'],
+  ];
+  for (const [pat, right, hint] of yoVerbMap) {
+    if (pat.test(trimmed)) {
+      return {
+        isValid: false,
+        correctionDe: `Verbendung passt nicht zu „yo“ (${hint}).`,
+        correctedSentenceEs: trimmed.replace(pat, right),
+      };
+    }
+  }
+
+  return { isValid: true };
+}
+
+export interface FreeChatTurnEvaluation {
+  userTranscriptEs: string;
+  accepted: boolean;
+  correctionDe?: string | null;
+  correctedSentenceEs?: string | null;
+  replyEs?: string;
+  replyDe?: string;
+  suggestionChips: string[];
+  usedAi: boolean;
+}
+
+/**
+ * Evaluates a user's spoken or written turn in FreeChatScreen.
+ * Supports direct audio (via Gemini when key is configured) + strict offline Spanish validation
+ * requiring the learner to repeat corrected sentences before the conversation continues.
+ */
+export async function evaluateFreeChatTurn(
+  scenarioId: string,
+  history: ChatMessage[],
+  payload: { text?: string; audioBase64?: string; audioMimeType?: string },
+  geminiApiKey: string,
+  pendingCorrection?: { correctedSentenceEs: string; correctionDe: string } | null
+): Promise<FreeChatTurnEvaluation> {
+  const apiKey = geminiApiKey.trim();
+  const rawText = (payload.text ?? '').trim();
+
+  if (apiKey && (rawText || payload.audioBase64)) {
+    try {
+      const scenario = FREE_CHAT_SCENARIOS.find((s) => s.id === scenarioId);
+      const recentHistory = history
+        .slice(-6)
+        .map((m) => `${m.sender === 'tutor' ? 'Tutor' : 'Alumno'}: ${m.textEs}`)
+        .join('\n');
+
+      const retryContext = pendingCorrection
+        ? `WICHTIG: Der Lernende musste gerade diesen korrigierten Satz wiederholen: "${pendingCorrection.correctedSentenceEs}". Wenn die neue Eingabe ihn sinngemäß und grammatikalisch richtig ausspricht, setze "accepted": true.`
+        : '';
+
+      const prompt = `Du bist ein freundlicher Spanisch-Tutor aus Madrid (Castellano, A1–A2 Niveau).
+Szenario: ${scenario?.title ?? 'Freies Gespräch'} (${scenario?.settingDe ?? ''}).
+Bisheriger Verlauf:
+${recentHistory}
+${rawText ? `Eingabe des Lernenden: "${rawText}"` : 'Der Lernende hat eine Sprachnachricht auf Spanisch aufgenommen (siehe Audio-Anhang). Transkribiere zuerst exakt, was gesagt wurde.'}
+${retryContext}
+
+Prüfe streng:
+1. Ist der Satz verständliches, korrektes Spanisch (keine deutschen Sätze, keine groben Grammatikfehler wie falscher Artikel, falsches Verb, ser statt estar bei Ort/Alter)?
+2. Wenn ein Fehler vorliegt: setze "accepted": false, erkläre den Fehler in 1 kurzen Satz auf Deutsch ("correctionDe"), gib die korrigierte spanische Version ("correctedSentenceEs") und lasse "replyEs" leer — der Lernende muss es zuerst richtig wiederholen!
+3. Wenn der Satz passt: setze "accepted": true und antworte natürlich auf Castellano.
+
+Antworte ausschließlich als gültiges JSON:
+{
+  "userTranscriptEs": "Exakt das, was der Lernende auf Spanisch gesagt/geschrieben hat",
+  "accepted": true,
+  "correctionDe": null,
+  "correctedSentenceEs": null,
+  "replyEs": "Antwort auf Castellano (1-2 Sätze, wenn accepted=true)",
+  "replyDe": "Deutsche Übersetzung von replyEs",
+  "suggestionChips": ["2 kurze mögliche spanische Antwortideen"]
+}`;
+
+      const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+      if (payload.audioBase64) {
+        parts.push({
+          inline_data: {
+            mime_type: payload.audioMimeType || 'audio/mp4',
+            data: payload.audioBase64,
+          },
+        });
+      }
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.4,
+            },
+          }),
+        }
+      );
+
+      if (res.ok) {
+        const json = await res.json();
+        const textOut: string | undefined =
+          json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (textOut) {
+          const parsed = JSON.parse(textOut);
+          const transcript =
+            typeof parsed?.userTranscriptEs === 'string' &&
+            parsed.userTranscriptEs.trim()
+              ? parsed.userTranscriptEs.trim()
+              : rawText;
+
+          if (parsed?.accepted === false) {
+            return {
+              userTranscriptEs: transcript || '(Audio)',
+              accepted: false,
+              correctionDe:
+                typeof parsed.correctionDe === 'string'
+                  ? parsed.correctionDe
+                  : 'Bitte formuliere diesen Satz noch einmal richtig auf Spanisch.',
+              correctedSentenceEs:
+                typeof parsed.correctedSentenceEs === 'string'
+                  ? parsed.correctedSentenceEs
+                  : pendingCorrection?.correctedSentenceEs ?? 'Quiero un café, por favor.',
+              suggestionChips: Array.isArray(parsed.suggestionChips)
+                ? parsed.suggestionChips.filter((s: unknown): s is string => typeof s === 'string').slice(0, 2)
+                : [],
+              usedAi: true,
+            };
+          }
+
+          if (typeof parsed?.replyEs === 'string' && parsed.replyEs.trim()) {
+            return {
+              userTranscriptEs: transcript,
+              accepted: true,
+              correctionDe: null,
+              correctedSentenceEs: null,
+              replyEs: parsed.replyEs.trim(),
+              replyDe:
+                typeof parsed.replyDe === 'string' ? parsed.replyDe.trim() : '',
+              suggestionChips: Array.isArray(parsed.suggestionChips)
+                ? parsed.suggestionChips.filter((s: unknown): s is string => typeof s === 'string').slice(0, 3)
+                : [],
+              usedAi: true,
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through to offline engine if text is available
+    }
+  }
+
+  // Offline evaluation
+  if (!rawText) {
+    return {
+      userTranscriptEs: '',
+      accepted: false,
+      correctionDe:
+        'Deine Sprache konnte nicht direkt in Text umgewandelt werden. Nutze unten 🎙️ auf der iPhone-Tastatur oder hinterlege im Profil deinen Gemini-Key für direktes Audio-Verstehen.',
+      correctedSentenceEs:
+        pendingCorrection?.correctedSentenceEs ?? 'Quiero un café, por favor.',
+      suggestionChips: [],
+      usedAi: false,
+    };
+  }
+
+  const validation = validateUserSpanishTurn(rawText);
+  if (pendingCorrection) {
+    const repeatedMatch = evaluatePronunciation(
+      rawText,
+      pendingCorrection.correctedSentenceEs
+    );
+    if (!validation.isValid || !repeatedMatch.passed) {
+      return {
+        userTranscriptEs: rawText,
+        accepted: false,
+        correctionDe: validation.isValid
+          ? 'Bitte wiederhole den korrigierten Satz noch einmal genau:'
+          : validation.correctionDe ?? pendingCorrection.correctionDe,
+        correctedSentenceEs:
+          validation.correctedSentenceEs ?? pendingCorrection.correctedSentenceEs,
+        suggestionChips: [pendingCorrection.correctedSentenceEs],
+        usedAi: false,
+      };
+    }
+  } else if (!validation.isValid) {
+    return {
+      userTranscriptEs: rawText,
+      accepted: false,
+      correctionDe: validation.correctionDe,
+      correctedSentenceEs: validation.correctedSentenceEs,
+      suggestionChips: validation.correctedSentenceEs
+        ? [validation.correctedSentenceEs]
+        : [],
+      usedAi: false,
+    };
+  }
+
+  const reply = generateOfflineReply(scenarioId, rawText, history.length);
+  return {
+    userTranscriptEs: rawText,
+    accepted: true,
+    correctionDe: null,
+    correctedSentenceEs: null,
+    replyEs: reply.replyEs,
+    replyDe: reply.replyDe,
+    suggestionChips: reply.suggestionChips,
+    usedAi: false,
+  };
 }

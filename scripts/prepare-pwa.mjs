@@ -55,6 +55,30 @@ if (basePath) {
   html = html.replaceAll('src="/_expo/', `src="${basePath}/_expo/`);
 }
 
+const pwaSafeAreaCss = `    <style id="vamos-ios-safe-area">
+      html, body {
+        height: 100%;
+        height: 100dvh;
+        margin: 0;
+        padding: 0;
+        background-color: #F7F8FA;
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        height: 100dvh;
+        width: 100%;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        background-color: #FFFFFF;
+      }
+    </style>`;
+
 const pwaMeta = [
   '    <meta name="apple-mobile-web-app-capable" content="yes" />',
   '    <meta name="mobile-web-app-capable" content="yes" />',
@@ -64,6 +88,7 @@ const pwaMeta = [
   `    <meta name="vamos-base-path" content="${basePath}" />`,
   `    <link rel="apple-touch-icon" href="${basePath}/apple-touch-icon.png" />`,
   `    <link rel="manifest" href="${basePath}/manifest.json" />`,
+  pwaSafeAreaCss,
 ].join('\n');
 
 html = html.replace('</head>', `${pwaMeta}\n  </head>`);
