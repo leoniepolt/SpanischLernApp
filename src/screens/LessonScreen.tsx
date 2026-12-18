@@ -266,6 +266,7 @@ export const LessonScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: COLORS.surface,
   },
   center: {

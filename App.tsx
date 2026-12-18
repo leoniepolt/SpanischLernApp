@@ -35,15 +35,17 @@ function MainTabs() {
           borderTopWidth: 1.5,
           backgroundColor: COLORS.white,
           paddingTop: 6,
-          paddingBottom: Platform.OS === 'web' ? 10 : 6,
-          height: Platform.OS === 'web' ? 64 : undefined,
+          paddingBottom: 8,
+          minHeight: 58,
         },
         tabBarItemStyle: {
           paddingVertical: 2,
+          minWidth: 0,
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '700',
+          marginBottom: 2,
         },
         tabBarIcon: ({ color, size }) => {
           const iconName: keyof typeof Ionicons.glyphMap =
@@ -62,7 +64,7 @@ function MainTabs() {
       <Tab.Screen
         name="Sprechen"
         component={PracticeScreen}
-        options={{ title: 'Sprechen & Üben' }}
+        options={{ title: 'Sprechen' }}
       />
       <Tab.Screen name="Vokabelbuch" component={VocabBookScreen} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
@@ -128,7 +130,7 @@ function RootNavigator() {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, minHeight: 0, width: '100%' }}>
       <AppProvider>
         <StatusBar style="dark" />
         <RootNavigator />

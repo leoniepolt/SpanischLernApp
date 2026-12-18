@@ -509,26 +509,28 @@ export const HomePathScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: COLORS.surface,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1.5,
     borderBottomColor: COLORS.border,
-    gap: 8,
+    gap: 6,
   },
   statPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: RADII.pill,
+    flexShrink: 1,
   },
   streakPill: {
     backgroundColor: COLORS.streakSoft,
@@ -548,7 +550,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   statText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
   },
   scroll: {
@@ -578,7 +580,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   cefrTabText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.muted,
   },

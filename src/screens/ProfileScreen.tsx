@@ -313,6 +313,7 @@ export const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: COLORS.surface,
   },
   scroll: {
@@ -331,7 +332,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   kpiCard: {
-    width: '48%',
+    width: '47%',
+    flexGrow: 1,
     backgroundColor: COLORS.white,
     borderRadius: RADII.lg,
     borderWidth: 1.5,
@@ -496,7 +498,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   badgeCard: {
-    width: '48%',
+    width: '47%',
+    flexGrow: 1,
     backgroundColor: COLORS.goldSoft,
     borderColor: COLORS.goldEdge,
     borderWidth: 1.5,

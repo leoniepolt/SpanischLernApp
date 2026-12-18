@@ -57,25 +57,41 @@ if (basePath) {
 
 const pwaSafeAreaCss = `    <style id="vamos-ios-safe-area">
       html, body {
-        height: 100%;
-        height: 100dvh;
         margin: 0;
         padding: 0;
-        background-color: #F7F8FA;
+        width: 100%;
+        height: 100%;
         overflow: hidden;
+        background-color: #FFFFFF;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
       }
       #root {
+        position: fixed;
+        top: var(--app-top, 0px);
+        left: 0;
+        right: 0;
+        width: var(--app-width, 100%);
+        height: var(--app-height, 100%);
+        max-width: 100%;
+        max-height: 100%;
         display: flex;
         flex-direction: column;
-        height: 100%;
-        height: 100dvh;
-        width: 100%;
+        overflow: hidden;
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
-        background-color: #FFFFFF;
+        background-color: #F7F8FA;
+      }
+      #root > div {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        min-width: 0 !important;
+        max-height: 100% !important;
+        max-width: 100% !important;
+        overflow: hidden;
       }
     </style>`;
 
@@ -118,7 +134,32 @@ const swRegistrationScript = `    <script>
       })();
     </script>`;
 
-html = html.replace('</body>', `${swRegistrationScript}\n  </body>`);
+const viewportSyncScript = `    <script>
+      (function () {
+        function syncViewport() {
+          var vv = window.visualViewport;
+          var h = vv ? vv.height : window.innerHeight;
+          var w = vv ? vv.width : window.innerWidth;
+          var top = vv ? vv.offsetTop : 0;
+          var root = document.documentElement;
+          root.style.setProperty('--app-height', Math.round(h) + 'px');
+          root.style.setProperty('--app-width', Math.round(w) + 'px');
+          root.style.setProperty('--app-top', Math.round(top) + 'px');
+        }
+        syncViewport();
+        window.addEventListener('resize', syncViewport);
+        window.addEventListener('orientationchange', function () {
+          setTimeout(syncViewport, 120);
+        });
+        window.addEventListener('pageshow', syncViewport);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', syncViewport);
+          window.visualViewport.addEventListener('scroll', syncViewport);
+        }
+      })();
+    </script>`;
+
+html = html.replace('</body>', `${viewportSyncScript}\n${swRegistrationScript}\n  </body>`);
 fs.writeFileSync(indexPath, html, 'utf8');
 
 // 5. Write SPA fallback 404.html for GitHub Pages

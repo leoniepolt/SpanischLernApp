@@ -495,7 +495,7 @@ export const FreeChatScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.surface },
+  safe: { flex: 1, minHeight: 0, backgroundColor: COLORS.surface },
   scenarioScroll: {
     flexGrow: 0,
     backgroundColor: COLORS.white,
